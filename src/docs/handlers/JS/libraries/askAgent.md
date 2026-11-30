@@ -18,7 +18,7 @@ Stateless, provider-agnostic agent turn from `@rdsslab/agentkit`. Deterministic 
 **Agent Guidance**
 
 - Use `askAgent` for one isolated turn; use `AgentSession` when the answer depends on previous turns, recall or automatic compaction.
-- Prefer it over `askIAWithMCP` when you need web access, documents or media: it does the plumbing for you.
+- Prefer it over `askIAWithProviderMCP` when you need web access, documents or media: it does the plumbing for you.
 - Keep `maxToolRounds` low (2-4) for slow local models; each round is a full prompt processing pass.
 - Read provider URLs and keys from `$_APP_VARS_`; never take credentials from `request.body` or `request.query`.
 - For deterministic tests inject `webSearchFn` and pass an explicit `config`; do not depend on live search or host config files.

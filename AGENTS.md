@@ -19,6 +19,14 @@
 - Seed demo (`src/lib/db/default/demo.js`): `$_VAR_HIVE_CONFIG` + 2 endpoints (`GET /api/demo/hive/constant`, `POST /api/demo/hive/dev`).
 - Subagent (`ses_ea99c1232ffekuN0oyfx40lWGK`) completed protocol diagnosis: TCP connects (`localhost:10000`), server creates `Hive Session ID`, but `openSession` hangs due to `TBufferedTransport` vs `TFramedTransport` mismatch.
 
+## AI/MCP harness contract (agentkit 0.5.0+)
+
+- `src/lib/server/ia.js` is a pure re-export of `@rdsslab/agentkit/src/ia.js`. It must stay that way: no compatibility aliases belong here.
+- The only AI+MCP helper exposed to JS handlers is `askIAWithProviderMCP()`. Callers pass `provider`, never `ai`. The old `askAIWithTools` / `askIAWithMCP` names were removed with agentkit 0.5.0 and must not be reintroduced in `functionVars.js`, docs or validation rules.
+- `askAgent()` replaced the removed `askAgentText()`. The opt-in 0.5.0 capabilities (`enhancedAskAgent`, runtime profiles, step decomposition, scoped guidance, tool-call fallback, web strategy, self-contained web validation) are reachable through the `agentKit` namespace and, for the main entry points, as named helpers in `functionVars.js`.
+- `@rdsslab/agentkit` is installed from HEAD. `npm run test:smoke`, `npm run test:kit-contract`, `npm run docs:js-api:check` and `dev/test/agentkit_test.js` run in CI to detect a breaking change before a Docker build. Do not weaken those checks.
+- Do not add a local patch script to reintroduce aliases in `node_modules`; fix the source or migrate the callers.
+
 ## Architecture notes for agents
 
 - Endpoints configured via JSON `method.custom_data` (`host`, `port`, `username`, `password`, `database`, `useTLS`, `tls`, `authType`, `protocol`, `client_protocol`, `transport`, `maxRows`, `timeoutMs`).

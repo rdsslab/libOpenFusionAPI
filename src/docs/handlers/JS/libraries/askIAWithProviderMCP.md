@@ -9,7 +9,7 @@ Primary provider-first AI helper for JS handlers. It accepts `options.provider`,
 **Notes**
 
 - This is the canonical provider-first helper in `ia.js`. Use it when you want the function name itself to make the provider+MCP contract explicit.
-- It shares the same runtime behavior as `askAIWithTools`; the difference is naming and intent clarity, not capability.
+- It is the only AI+MCP helper exposed to JS handlers; older aliases were removed with agentkit 0.5.0.
 - If you do not need MCP, you can still call this helper with only `provider + prompts`.
 - If you do need MCP, pass `mcpServers` and the helper will discover tools, expose them to the model, execute them, and continue until the model returns a final answer or the round limit is reached.
 - Use `includeDiagnostics` when you need to inspect `toolExecutions` or message flow before changing prompts or provider settings.
@@ -17,9 +17,7 @@ Primary provider-first AI helper for JS handlers. It accepts `options.provider`,
 
 **Agent Guidance**
 
-- Prefer this helper when you are writing new JS handler code and want the name to communicate clearly that both the provider and MCP servers are configurable inputs.
-- Use `askAIWithTools` interchangeably only when brevity matters. Treat both functions as the same runtime capability.
-- Use `askIAWithMCP` only when you must preserve legacy payloads that already send `ai` instead of `provider`.
+- Use this helper for every AI+MCP call from JS handlers. With agentkit 0.5.0 the old `askAIWithTools`/`askIAWithMCP` names no longer exist; pass `provider` (not `ai`) and migrate legacy payloads at the call site.
 - If the provider is unknown or controlled by request/App Vars, this helper is usually the clearest option for generated endpoint code.
 - If MCP capabilities are unknown, call `listMcpTools` first and then call this helper with the selected MCP servers.
 - If the task is informational, prefer read-only MCP servers or read-only tools and keep `maxToolRounds` low unless the workflow genuinely needs multiple tool steps.

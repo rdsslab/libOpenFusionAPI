@@ -4,13 +4,15 @@
 
 [External Documentation](https://github.com/rdsslab/libAgentKit) 
 
-Full `@rdsslab/agentkit` namespace: `askAgent`, `AgentSession`, `askAgentText`, `webSearch`, `extractDocumentText`, `createSpeechToText`, `createTextToSpeech`, `extractVideoFrames`, `describeMediaSupport`, plus `MemoryStore`, `createOllamaTokenCounter`, `checkGrounding`, capability/compaction/config helpers, policy helpers (`looksLikeWebQuery`, `formatWebRecap`, `mergeQuoted`...), buffer helpers and media-provider registries.
+Full `@rdsslab/agentkit` namespace: `askAgent`, `enhancedAskAgent`, `AgentSession`, `webSearch`, `extractDocumentText`, `createSpeechToText`, `createTextToSpeech`, `extractVideoFrames`, `describeMediaSupport`, plus `MemoryStore`, `checkGrounding`, capability/compaction/config helpers, policy helpers (`looksLikeWebQuery`, `formatWebRecap`, `mergeQuoted`...), buffer helpers and media-provider registries. All agentkit 0.5.0 exports are reachable here, including the opt-in runtime-profile, step-decomposition and web-strategy helpers.
 
 **Notes**
 
 - Prefer the named helpers (`askAgent`, `AgentSession`, `webSearch`, `readDocument`...) for readability; the namespace is the escape hatch for policies, memory, compaction, config and buffer utilities.
 - Everything is provider-agnostic and independent of bots, HTTP or the database.
-- The provider layer is re-exported by the platform from `src/lib/server/ia.js`. In agentkit 0.4.0 the `./ia` subpath is not declared in `exports`, so do not import `@rdsslab/agentkit/ia` directly; use the platform re-export.
+- The provider layer is re-exported by the platform from `src/lib/server/ia.js`. The `./ia` subpath is not declared in `exports`, so do not import `@rdsslab/agentkit/ia` directly; use the platform re-export.
+- agentkit 0.5.0 removed the old `askAgentText`/`askAIWithTools`/`askIAWithMCP` aliases. Use `askAgent` or `askIAWithProviderMCP` instead.
+- Opt-in 0.5.0 capabilities are available as namespace members: `enhancedAskAgent({ decomposeIntoTasks, taskScopedGuidance, toolCallFallback, webSelfContained })`, `resolveRuntimeProfile()`, `profileModel()`, `parseRuntimeProfile()`, `resolveRuntimeGuidance()`, `getDecompositionPrompt()`, `validateSelfContainedWeb()`, `resolveWebStrategy()` and `probeRuntimeProfile()`.
 
 **Agent Guidance**
 

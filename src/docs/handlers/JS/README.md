@@ -56,7 +56,7 @@ In schemas and MCP tools, the `log_level` field accepts these values (0-3) and m
 -   `$_RETURN_STATUS_` — Optional integer between **200 and 399** to answer with a status other than 200. Assign it before the code ends; leaving it unset keeps 200.
 -   `uFetchAutoEnv` — Built-in helper for calling other endpoints within the same OpenFusionAPI instance.
 -   `request_xlsx_body_to_json(request)` — Built-in async helper that parses a multipart/form-data XLSX upload into a JSON array.
--   `askIAWithMCP(options)` — Built-in async helper for AI chats with optional MCP tool usage.
+-   `askIAWithProviderMCP(options)` — Built-in async helper for AI chats with optional MCP tool usage.
 -   `askAgent(options)` — Stateless provider-agnostic agent turn (tools, deterministic web pre-search, in-memory documents/media, grounding and one result envelope). See `libraries/askAgent.md`.
 -   `AgentSession(options)` — Stateful conversation over `askAgent`: owns history and hybrid memory, recalls past facts, compacts long contexts and emits events. See `libraries/AgentSession.md`.
 -   `listMcpTools(options)` — Built-in async helper that lists the tools exposed by one or more MCP servers.
@@ -184,8 +184,8 @@ $_RETURN_DATA_ = await resp.json();
 
 **AI Chat Example with MCP support**:
 ```javascript
-const result = await askIAWithMCP({
-  ai: {
+const result = await askIAWithProviderMCP({
+  provider: {
     modelProvider: "ollama",
     model: "qwen2.5-coder:1.5b",
     baseUrl: "http://localhost:11434",
@@ -211,24 +211,24 @@ const result = await askIAWithMCP({
 $_RETURN_DATA_ = result;
 ```
 
-`askIAWithMCP(options)` contract:
-- `options.ai` is required and must include at least `model`.
+`askIAWithProviderMCP(options)` contract:
+- `options.provider` is required and must include at least `model`.
 - `options.prompts` is required and accepts a string, an array of strings, or an array of `{ role, content }` messages.
 - `options.mcpServers` is optional and accepts items with `name`, `url`, optional `headers`, optional `timeout`, and optional `transportPriority`.
 - `options.maxToolRounds` is optional and defaults to `6`.
 - `options.includeDiagnostics` is optional and returns execution details when set to `true`.
-- `options.ai.timeout` controls the provider client's HTTP timeout, while `options.ai.responseTimeout|responseTimeoutMs|runTimeout` can be used as a hard deadline for waiting on the AI response.
+- `options.provider.timeout` controls the provider client's HTTP timeout, while `options.provider.responseTimeout|responseTimeoutMs|runTimeout` can be used as a hard deadline for waiting on the AI response.
 - When `includeDiagnostics` is `false`, the helper returns only the final assistant text. When it is `true`, it returns an object with `text`, `provider`, `model`, `messages`, `tools`, `toolExecutions`, and `mcpServers`.
 
 Prompt normalization guidance:
 - For new endpoints, prefer a single canonical input field named `prompts`.
 - For compatibility-oriented endpoints, a practical precedence is `body.prompts ?? body.prompt ?? body.messages` for POST and `query.prompts ?? query.prompt ?? query.messages` for GET.
 - Prefer structured chat messages like `{ role, content }` when system instructions or multi-turn context matter.
-- For GET endpoints, `query.prompts` often arrives as a JSON string, so parse it before calling `askIAWithMCP` when the caller sends an array or message objects.
+- For GET endpoints, `query.prompts` often arrives as a JSON string, so parse it before calling `askIAWithProviderMCP` when the caller sends an array or message objects.
 
 Recommended MCP workflow for agents:
 - If the available tools are unknown, call `listMcpTools` first to discover the server capabilities.
-- Then call `askIAWithMCP` with the selected MCP servers.
+- Then call `askIAWithProviderMCP` with the selected MCP servers.
 - When the result looks inconsistent, enable `includeDiagnostics` and inspect `result.messages`, `result.tools`, and `result.toolExecutions` before assuming hidden state or prompt reuse.
 
 Recommended `request.body` convention for AI endpoints:
@@ -275,8 +275,8 @@ const ai = {
   apiKey: body.ai?.apiKey,
 };
 
-const result = await askIAWithMCP({
-  ai,
+const result = await askIAWithProviderMCP({
+  provider,
   mcpServers: Array.isArray(body.mcpServers) ? body.mcpServers : [],
   prompts: body.prompts ?? body.prompt ?? body.messages,
   includeDiagnostics: body.includeDiagnostics ?? false,
@@ -301,10 +301,10 @@ if (!prompts) {
   });
 }
 
-const ai = $_APP_VARS_["$_VAR_AI_DEFAULTS"];
+const provider = $_APP_VARS_["$_VAR_AI_DEFAULTS"];
 const mcpServers = $_APP_VARS_["$_VAR_MCP_SERVERS_DEFAULT"] ?? [];
 
-if (!ai || typeof ai !== "object") {
+if (!provider || typeof provider !== "object") {
   // Application variables carry credentials: never put them in `public`.
   $_EXCEPTION_({
     message: "Application variable $_VAR_AI_DEFAULTS is required and must be an object.",
@@ -313,8 +313,8 @@ if (!ai || typeof ai !== "object") {
   });
 }
 
-const result = await askIAWithMCP({
-  ai,
+const result = await askIAWithProviderMCP({
+  provider,
   mcpServers,
   prompts,
   includeDiagnostics: body.includeDiagnostics ?? true,

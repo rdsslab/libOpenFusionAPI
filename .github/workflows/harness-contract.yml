@@ -1,0 +1,38 @@
+name: Harness Contract
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  harness-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # agentkit se instala desde HEAD, así que este job comprueba el contrato
+      # contra la versión real que traería un build de la imagen.
+      - name: Install dependencies
+        run: npm install
+
+      - name: Cold-start smoke test
+        run: npm run test:smoke
+
+      - name: Platform/kit export contract
+        run: npm run test:kit-contract
+
+      - name: agentkit integration checks
+        run: node ./dev/test/agentkit_test.js
+
+      - name: Generated JS API docs match functionVars
+        run: npm run docs:js-api:check

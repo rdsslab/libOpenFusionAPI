@@ -8,7 +8,7 @@ Connects to one or more MCP servers and returns the discovered tools without run
 
 **Notes**
 
-- Use this for diagnostics, capability discovery, or to verify that a remote MCP server exposes the expected tools before calling askIAWithMCP.
+- Use this for diagnostics, capability discovery, or to verify that a remote MCP server exposes the expected tools before calling askIAWithProviderMCP.
 
 **Parameters**
 
