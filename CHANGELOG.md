@@ -48,6 +48,27 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [15.0.0] - 2026-11-30
+
+### Added
+
+- **JS Handler – capacidades de `@rdsslab/agentkit` 0.5.0**: el namespace `agentKit` expone todas las exportaciones del kit, y los helpers principales también están disponibles por nombre: `enhancedAskAgent` (descomposición de pasos, guía por perfil, fallback textual de herramientas y continuación web acotada, todo opt-in), `resolveRuntimeProfile` y `profileModel`. La documentación autogenerada pasa a 95 archivos e incluye sus páginas dedicadas.
+
+### Changed
+
+- **Harness JS – API canónica única**: `ia.js` vuelve a ser un re-export puro de `@rdsslab/agentkit/src/ia.js`. `functionVars.js` importa y expone únicamente `askIAWithProviderMCP`, `createAIProviderMCPClient` y `listMcpTools`; los handlers pasan `options.provider`, nunca `options.ai`. Los endpoints demo y los docs generados migraron al nombre canónico.
+- **Verificación del contrato**: nuevos scripts `test:smoke` y `test:kit-contract`, workflow de CI `harness-contract.yml` y contrato documentado en `AGENTS.md` para detectar cambios incompatibles del kit antes de construir la imagen.
+
+### Removed
+
+- **BREAKING – alias legacy del harness**: desaparecen `askAIWithTools`, `askIAWithMCP` y `askAgentText`, junto con la regla de validación `ask-ia-with-mcp-legacy-wrapper` y sus páginas de documentación. Los handlers JS desplegados que aún usen esos nombres dejarán de resolverlos.
+
+### Migration
+
+- Sustituir `askAIWithTools(...)` / `askIAWithMCP({ ai, ... })` por `askIAWithProviderMCP({ provider, ... })` en cada handler, y `askAgentText(...)` por `askAgent(...)`. Los payloads que envíen `ai` deben enviar `provider` en su lugar. No se restauran aliases en `libAgentKit` ni se añaden parches sobre `node_modules`.
+
+---
+
 ## [14.4.0] - 2026-11-27
 
 ### Added
