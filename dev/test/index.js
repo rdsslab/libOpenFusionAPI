@@ -111,6 +111,16 @@ async function runAllTests() {
         args: ["bot_system_routes_test.js"],
       },
       {
+        // Puro: por query string `lightweight` llega como "false" (string
+        // truthy). /bots/logs comparaba `lightweight !== false`, asi que el
+        // modo completo era inalcanzable y message/metadata/provider_response
+        // nunca salian aunque el agente los pidiera. Fija el helper compartido
+        // y que /logs y /bots/logs lo usen.
+        label: "parse_boolean_flag_test.js",
+        command: "node",
+        args: ["parse_boolean_flag_test.js"],
+      },
+      {
         label: "bot_resilience_test.js",
         command: "node",
         args: ["bot_resilience_test.js"],

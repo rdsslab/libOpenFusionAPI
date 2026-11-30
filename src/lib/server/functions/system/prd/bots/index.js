@@ -13,6 +13,7 @@ import {
   getBotBackupByIdBotLightweight,
 } from "../../../../../db/bot_backup.js";
 import { getBotLogs } from "../../../../../db/bot_log.js";
+import { parseBooleanFlag } from "../../../../parseBooleanFlag.js";
 import { getAppVarsByIdApp } from "../../../../../db/appvars.js";
 import { readBotSkill, readBotProviderSkill } from "../../../../botDocs.js";
 import {
@@ -488,6 +489,20 @@ export async function fnGetBotLogs(params) {
     const query = params.request.query || {};
     const body = params.request.body || {};
     const merged = { ...query, ...body };
+
+    // Normalizar `lightweight` a booleano real: por query string llega como
+    // "true"/"false" (string truthy que rompía `lightweight=false` y dejaba
+    // `message`, `metadata` y `provider_response` fuera de la respuesta). El
+    // body JSON puede traerlo como booleano real y tiene prioridad. Si no se
+    // envía se deja sin tocar para que getBotLogs aplique su default (true).
+    if (query.lightweight !== undefined || body.lightweight !== undefined) {
+      const raw =
+        body.lightweight !== undefined
+          ? body.lightweight
+          : query.lightweight;
+      merged.lightweight = parseBooleanFlag(raw);
+    }
+
     const {
       idbot,
       idapp,
@@ -529,7 +544,7 @@ export async function fnGetBotLogs(params) {
       end_date,
       order,
       orderDirection,
-      lightweight: lightweight !== false,
+      lightweight,
     });
 
     r.data = { success: true, data: logs };

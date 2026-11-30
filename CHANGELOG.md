@@ -18,6 +18,14 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [15.0.1] - 2026-11-30
+
+### Fixed
+
+- **`/api/system/bots/logs` – `lightweight=false` vuelve a funcionar**: el handler comparaba `lightweight !== false` contra un valor que, por query string, llega como `"false"` (string truthy). El modo completo era inalcanzable por HTTP: `message`, `metadata` y `provider_response` se omitían siempre, incluso pidiendo `lightweight=false`. Ahora el flag se normaliza con el helper compartido `parseBooleanFlag` (mismo criterio que `/logs`), de modo que el body JSON booleano y la query string producen el mismo resultado. Regresión cubierta por `dev/test/parse_boolean_flag_test.js`.
+
+---
+
 ## [Unreleased]
 
 ### Added

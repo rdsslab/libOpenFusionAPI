@@ -19,6 +19,7 @@ import {
 import { getAllEndpoints } from "../../../../../db/endpoint.js";
 import { Application as App } from "../../../../../db/models.js";
 import { getCorrectedNow } from "../../../../timeSync.js";
+import { parseBooleanFlag } from "../../../../parseBooleanFlag.js";
 
 export async function fnGetLogSummaryByAppStatusCode(params) {
   let r = { data: undefined, code: 204 };
@@ -57,7 +58,7 @@ export async function fnGetLogs(params) {
         bodyParams.lightweight !== undefined
           ? bodyParams.lightweight
           : queryParams.lightweight;
-      merged.lightweight = raw === "true" || raw === true;
+      merged.lightweight = parseBooleanFlag(raw);
     }
 
     let data = await getLogs(merged);
