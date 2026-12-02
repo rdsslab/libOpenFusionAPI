@@ -167,7 +167,13 @@ class JSON_ADAPTER {
       try {
         data = JSON.parse(data);
       } catch (error) {
-        // If it's not valid JSON, return as is or return default if empty
+        // If it's not valid JSON, return the original string as-is (even if
+        // empty). Falling back to `defaultValue` would turn an empty string
+        // into `{}`, which then `String({})` = "[object Object]" and breaks
+        // string AppVars such as `$_VAR_ALLOWED_USER_IDS` ("" should stay "").
+        if (typeof data === "string") {
+          return data;
+        }
         return data || defaultValue;
       }
     }
