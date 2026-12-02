@@ -56,6 +56,14 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [15.0.3] - 2026-12-02
+
+### Fixed
+
+- **`restoreBots` respeta bots deshabilitados por usuario**: al restaurar el seed/backup del sistema, `restoreBots` sobreescribía `enabled=true` desde el seed, reactivando bots que el usuario había deshabilitado explícitamente (`disabled_by='user'`). Ahora, si el bot existente tiene `disabled_by='user'`, se preservan `enabled`, `disabled_by` y `disabled_reason` durante el restore.
+
+---
+
 ## [15.0.2] - 2026-12-02
 
 ### Fixed

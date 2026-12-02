@@ -436,11 +436,18 @@ async function restoreBots(bots, idapp) {
           environment: data.environment || "prd",
           name: data.name,
         },
-        attributes: ["idbot"],
+        attributes: ["idbot", "enabled", "disabled_by", "disabled_reason"],
       });
 
       if (existing) {
         data.idbot = existing.idbot;
+        // Respeta la intención explícita del usuario: un bot deshabilitado por
+        // usuario no debe reactivarse por un restore/seed del sistema.
+        if (existing.disabled_by === "user") {
+          data.enabled = existing.enabled;
+          data.disabled_by = existing.disabled_by;
+          data.disabled_reason = existing.disabled_reason;
+        }
       }
     }
 
