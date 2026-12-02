@@ -42,7 +42,6 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Fixed
 
-- **`JSON_ADAPTER.getData` conserva strings vacíos**: en MSSQL, un AppVar de texto vacío (`""`) se convertía en `{}` al fallar `JSON.parse("")` y caer en `defaultValue`; después `String({})` producía `"[object Object]"`. Ahora un string que no es JSON válido se devuelve tal cual, de modo que `$_VAR_ALLOWED_USER_IDS=""` sigue siendo una cadena vacía y no un objeto.
 - **`max_failed_attempts` por defecto alineado a `0` (nunca suspender)**: `src/lib/timer/schedule.js` y `src/docs/interval_tasks/manifest.json` ya usaban 0 desde v13.13.1, pero el `defaultValue` del modelo (`models.js`) y el `default` del schema de la tool (`default/system.js`) seguían en 10, y el test `interval_task_schedule_test.js` esperaba 10. Ahora los cuatro coinciden: una tarea sin el campo configurado no se suspende por acumular fallos; los valores positivos siguen suspendiendo al llegar al tope. La suite completa pasa 57/57.
 - **Generador de la landing (`scripts/generate-index-html.js`) restaurado**: el archivo estaba borrado pero `package.json` sigue referenciándolo en `www:generate` / `www:check`. Además, `--check` ya no reescribe `www/index.html` ni `www/favicon.png` (solo valida y detecta desincronización) y la versión mayor del badge se deriva de `package.json` en vez de estar fija en 14.
 
@@ -54,6 +53,14 @@ see [MIGRATION.md](./MIGRATION.md).
 ### Migration
 
 - **No hay migración de encriptación pendiente**: la propuesta de AppVars cifrados aún no está implementada, así que no hay clave que generar ni columna que migrar. Cuando se implemente, esta sección documentará el procedimiento.
+
+---
+
+## [15.0.2] - 2026-12-02
+
+### Fixed
+
+- **`JSON_ADAPTER.getData` conserva strings vacíos**: en MSSQL, un AppVar de texto vacío (`""`) se parseaba con `JSON.parse("")`, fallaba y caía en `defaultValue` (normalmente `{}`); después `String({})` producía `"[object Object]"`. Esto rompía AppVars de texto como `$_VAR_ALLOWED_USER_IDS` cuando estaban vacíos. Ahora, si el valor es string y no es JSON válido, se devuelve el string original tal cual (incluido `""`), preservando la semántica de configuración.
 
 ---
 
