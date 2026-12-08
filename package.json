@@ -71,7 +71,7 @@
     "@grammyjs/parse-mode": "^2.3.0",
     "@grammyjs/router": "^2.0.0",
     "@modelcontextprotocol/sdk": "^1.24.3",
-    "@rdsslab/agentkit": "github:rdsslab/libAgentKit",
+    "@rdsslab/agentkit": "github:rdsslab/libAgentKit#main",
     "@rdsslab/sequential-promises": "git+https://github.com/rdsslab/sequential-promises.git",
     "@rdsslab/uFetch": "git+https://github.com/rdsslab/uFetch.git",
     "@sap/hana-client": "^2.22.32",
