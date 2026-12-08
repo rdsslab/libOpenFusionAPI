@@ -2223,14 +2223,14 @@ $_RETURN_DATA_ = Buffer.from(buffer);
       },
       notes: [
         "This is the canonical provider-first helper in `ia.js`. Use it when you want the function name itself to make the provider+MCP contract explicit.",
-        "It is the only AI+MCP helper exposed to JS handlers; older aliases were removed with agentkit 0.5.0.",
+        "It is the only AI+MCP helper exposed to JS handlers; older aliases were removed with agentkit 0.10.0.",
         "If you do not need MCP, you can still call this helper with only `provider + prompts`.",
         "If you do need MCP, pass `mcpServers` and the helper will discover tools, expose them to the model, execute them, and continue until the model returns a final answer or the round limit is reached.",
         "Use `includeDiagnostics` when you need to inspect `toolExecutions` or message flow before changing prompts or provider settings.",
         "Use `responseTimeout` or `runTimeout` when you need a hard deadline for the overall AI wait, especially with slower local or remote providers.",
       ],
       agentGuidance: [
-        "Use this helper for every AI+MCP call from JS handlers. With agentkit 0.5.0 the old `askAIWithTools`/`askIAWithMCP` names no longer exist; pass `provider` (not `ai`) and migrate legacy payloads at the call site.",
+        "Use this helper for every AI+MCP call from JS handlers. With agentkit 0.10.0 the old `askAIWithTools`/`askIAWithMCP` names no longer exist; pass `provider` (not `ai`) and migrate legacy payloads at the call site.",
         "If the provider is unknown or controlled by request/App Vars, this helper is usually the clearest option for generated endpoint code.",
         "If MCP capabilities are unknown, call `listMcpTools` first and then call this helper with the selected MCP servers.",
         "If the task is informational, prefer read-only MCP servers or read-only tools and keep `maxToolRounds` low unless the workflow genuinely needs multiple tool steps.",
@@ -3703,7 +3703,7 @@ const answer = await askAgent({
     },
     enhancedAskAgent: {
       fn: request && reply ? agentKit.enhancedAskAgent : undefined,
-      description: "agentkit 0.5.0 opt-in orchestration: `askAgent` plus step decomposition, task-scoped profile guidance, textual tool fallback and bounded web continuation. Every improvement is off unless its option is enabled.",
+      description: "agentkit 0.10.0 opt-in orchestration: `askAgent` plus step decomposition, task-scoped profile guidance, textual tool fallback and bounded web continuation. Every improvement is off unless its option is enabled.",
       web: agentkit_repo,
       params: [
         {
@@ -3800,7 +3800,7 @@ $_RETURN_DATA_ = profile;
     agentKit: {
       fn: request && reply ? agentKit : undefined,
       description:
-        "Full `@rdsslab/agentkit` namespace: `askAgent`, `enhancedAskAgent`, `AgentSession`, `webSearch`, `extractDocumentText`, `createSpeechToText`, `createTextToSpeech`, `extractVideoFrames`, `describeMediaSupport`, plus `MemoryStore`, `checkGrounding`, capability/compaction/config helpers, policy helpers (`looksLikeWebQuery`, `formatWebRecap`, `mergeQuoted`...), buffer helpers and media-provider registries. All agentkit 0.5.0 exports are reachable here, including the opt-in runtime-profile, step-decomposition and web-strategy helpers.",
+        "Full `@rdsslab/agentkit` namespace: `askAgent`, `enhancedAskAgent`, `AgentSession`, `webSearch`, `extractDocumentText`, `createSpeechToText`, `createTextToSpeech`, `extractVideoFrames`, `describeMediaSupport`, plus `MemoryStore`, `checkGrounding`, capability/compaction/config helpers, policy helpers (`looksLikeWebQuery`, `formatWebRecap`, `mergeQuoted`...), buffer helpers and media-provider registries. All agentkit 0.10.0 exports are reachable here, including the opt-in runtime-profile, step-decomposition and web-strategy helpers.",
       web: agentkit_repo,
       params: [
         {
@@ -3818,8 +3818,8 @@ $_RETURN_DATA_ = profile;
         "Prefer the named helpers (`askAgent`, `AgentSession`, `webSearch`, `readDocument`...) for readability; the namespace is the escape hatch for policies, memory, compaction, config and buffer utilities.",
         "Everything is provider-agnostic and independent of bots, HTTP or the database.",
         "The provider layer is re-exported by the platform from `src/lib/server/ia.js`. The `./ia` subpath is not declared in `exports`, so do not import `@rdsslab/agentkit/ia` directly; use the platform re-export.",
-        "agentkit 0.5.0 removed the old `askAgentText`/`askAIWithTools`/`askIAWithMCP` aliases. Use `askAgent` or `askIAWithProviderMCP` instead.",
-        "Opt-in 0.5.0 capabilities are available as namespace members: `enhancedAskAgent({ decomposeIntoTasks, taskScopedGuidance, toolCallFallback, webSelfContained })`, `resolveRuntimeProfile()`, `profileModel()`, `parseRuntimeProfile()`, `resolveRuntimeGuidance()`, `getDecompositionPrompt()`, `validateSelfContainedWeb()`, `resolveWebStrategy()` and `probeRuntimeProfile()`.",
+        "agentkit 0.10.0 removed the old `askAgentText`/`askAIWithTools`/`askIAWithMCP` aliases. Use `askAgent` or `askIAWithProviderMCP` instead.",
+        "Opt-in 0.10.0 capabilities are available as namespace members: `enhancedAskAgent({ decomposeIntoTasks, taskScopedGuidance, toolCallFallback, webSelfContained })`, `resolveRuntimeProfile()`, `profileModel()`, `parseRuntimeProfile()`, `resolveRuntimeGuidance()`, `getDecompositionPrompt()`, `validateSelfContainedWeb()`, `resolveWebStrategy()` and `probeRuntimeProfile()`.",
       ],
       agentGuidance: [
         "Use the policy helpers to decide when to search or when a message needs media, before spending a model call.",

@@ -4,7 +4,7 @@
 
 [External Documentation](https://github.com/rdsslab/libAgentKit/blob/main/docs/AGENT_API_GUIDE.md) 
 
-Stateless, provider-agnostic agent turn from `@rdsslab/agentkit`. Deterministic web pre-search, in-memory documents and media attachments, local tools, MCP servers with trust approvals, bounded context injections, grounding checks and optional streaming. Returns one consistent envelope across Ollama, OpenAI-compatible providers, OpenRouter, DeepSeek, Anthropic, Gemini, Groq, Mistral and xAI.
+Stateless, provider-agnostic agent turn from `@rdsslab/agentkit` 0.10.0`. Deterministic web pre-search, in-memory documents and media attachments, local tools, MCP servers with trust approvals, bounded context injections, grounding checks and optional streaming. Returns one consistent envelope across Ollama, OpenAI-compatible providers, OpenRouter, DeepSeek, Anthropic, Gemini, Groq, Mistral and xAI.
 
 **Notes**
 

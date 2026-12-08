@@ -340,7 +340,7 @@ const toolReply = (name, args, id = "call_1") => ({
 async function main() {
   // 1. Policies ------------------------------------------------------------
   check("policies", () => {
-    // agentkit 0.5.0 counts the ellipsis inside the budget: short(x, 4) is 4 chars.
+    // agentkit 0.10.0 counts the ellipsis inside the budget: short(x, 4) is 4 chars.
     assert.equal(short("abcdef", 4), "a...");
     assert.equal(short("abcdefg", 6), "abc...");
     assert.equal(short(null, 10), "");
@@ -354,7 +354,7 @@ async function main() {
 
     assert.equal(pickWebQuery({ ownText: "busca en la web el clima", quotedText: "otra cosa" }), "el clima");
     assert.equal(pickWebQuery({ ownText: "responde a este mensaje", quotedText: "busca en internet el dolar" }), "el dolar");
-    // 0.5.0 uses a non-web quoted message as a fallback query when the own text has none.
+    // 0.10.0 uses a non-web quoted message as a fallback query when the own text has none.
     assert.equal(pickWebQuery({ ownText: "hola", quotedText: "chau" }), "chau");
 
     assert.equal(looksLikeRecall("te acuerdas de la foto que te mande"), true);

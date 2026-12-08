@@ -235,7 +235,7 @@ Recommended `request.body` convention for AI endpoints:
 
 ```json
 {
-  "ai": {
+  "provider": {
     "modelProvider": "ollama",
     "model": "qwen2.5-coder:1.5b",
     "baseUrl": "http://localhost:11434",
@@ -265,14 +265,14 @@ Reusable JS endpoint snippet:
 ```javascript
 const body = request.body || {};
 
-const ai = {
-  modelProvider: body.ai?.modelProvider ?? "ollama",
-  model: body.ai?.model ?? "qwen2.5-coder:1.5b",
-  baseUrl: body.ai?.baseUrl ?? "http://localhost:11434",
-  temperature: body.ai?.temperature ?? 0.1,
-  timeout: body.ai?.timeout ?? 1800000,
-  responseTimeout: body.ai?.responseTimeout ?? body.ai?.responseTimeoutMs ?? body.ai?.runTimeout ?? 120000,
-  apiKey: body.ai?.apiKey,
+const provider = {
+  modelProvider: body.provider?.modelProvider ?? "ollama",
+  model: body.provider?.model ?? "qwen2.5-coder:1.5b",
+  baseUrl: body.provider?.baseUrl ?? "http://localhost:11434",
+  temperature: body.provider?.temperature ?? 0.1,
+  timeout: body.provider?.timeout ?? 1800000,
+  responseTimeout: body.provider?.responseTimeout ?? body.provider?.responseTimeoutMs ?? body.provider?.runTimeout ?? 120000,
+  apiKey: body.provider?.apiKey,
 };
 
 const result = await askIAWithProviderMCP({

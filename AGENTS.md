@@ -19,13 +19,26 @@
 - Seed demo (`src/lib/db/default/demo.js`): `$_VAR_HIVE_CONFIG` + 2 endpoints (`GET /api/demo/hive/constant`, `POST /api/demo/hive/dev`).
 - Subagent (`ses_ea99c1232ffekuN0oyfx40lWGK`) completed protocol diagnosis: TCP connects (`localhost:10000`), server creates `Hive Session ID`, but `openSession` hangs due to `TBufferedTransport` vs `TFramedTransport` mismatch.
 
-## AI/MCP harness contract (agentkit 0.5.0+)
+## AI/MCP harness contract (agentkit 0.10.0)
 
 - `src/lib/server/ia.js` is a pure re-export of `@rdsslab/agentkit/src/ia.js`. It must stay that way: no compatibility aliases belong here.
-- The only AI+MCP helper exposed to JS handlers is `askIAWithProviderMCP()`. Callers pass `provider`, never `ai`. The old `askAIWithTools` / `askIAWithMCP` names were removed with agentkit 0.5.0 and must not be reintroduced in `functionVars.js`, docs or validation rules.
-- `askAgent()` replaced the removed `askAgentText()`. The opt-in 0.5.0 capabilities (`enhancedAskAgent`, runtime profiles, step decomposition, scoped guidance, tool-call fallback, web strategy, self-contained web validation) are reachable through the `agentKit` namespace and, for the main entry points, as named helpers in `functionVars.js`.
-- `@rdsslab/agentkit` is installed from HEAD. `npm run test:smoke`, `npm run test:kit-contract`, `npm run docs:js-api:check` and `dev/test/agentkit_test.js` run in CI to detect a breaking change before a Docker build. Do not weaken those checks.
+- The only AI+MCP helper exposed to JS handlers is `askIAWithProviderMCP()`. Callers pass `provider`, never `ai`. The old `askAIWithTools` / `askIAWithMCP` names were removed with agentkit 0.10.0 and must not be reintroduced in `functionVars.js`, docs or validation rules.
+- `askAgent()` replaced the removed `askAgentText()`. The opt-in 0.10.0 capabilities (`enhancedAskAgent`, runtime profiles, step decomposition, scoped guidance, tool-call fallback, web strategy, self-contained web validation, improved error boundaries) are reachable through the `agentKit` namespace and, for the main entry points, as named helpers in `functionVars.js`.
+- `@rdsslab/agentkit` is installed from HEAD (now 0.10.0). `npm run test:smoke`, `npm run test:kit-contract`, `npm run docs:js-api:check` and `dev/test/agentkit_test.js` run in CI to detect a breaking change before a Docker build. Do not weaken those checks.
 - Do not add a local patch script to reintroduce aliases in `node_modules`; fix the source or migrate the callers.
+
+### Tabla de migración — agentkit 0.10.0 (antiguo → nuevo)
+
+| Antes (eliminado) | Después (canónico) | Notas |
+|---|---|---|
+| `askAIWithTools(...)` | `askIAWithProviderMCP({ provider, ... })` | Pasa `provider`, nunca `ai`. |
+| `askIAWithMCP({ ai, ... })` | `askIAWithProviderMCP({ provider, ... })` | Renombra la clave `ai` → `provider` en el payload. |
+| `askAgentText(...)` | `askAgent({ ... })` | `askAgent` devuelve el sobre completo (`text`, `usedWeb`, `toolExecutions`, …); no existe versión "solo texto". |
+| `@rdsslab/agentkit/ia` (subpath) | `src/lib/server/ia.js` (re-export de la plataforma) | El subpath `./ia` no está en `exports` del paquete; importar por la ruta real `@rdsslab/agentkit/src/ia.js`. |
+| `agentKit` namespace sin opt-in 0.10.0 | `agentKit.enhancedAskAgent`, `agentKit.resolveRuntimeProfile`, `agentKit.profileModel`, `agentKit.resolveWebStrategy`, `agentKit.decomposeIntoTasks`, `agentKit.profileModel` | Todas las mejoras 0.10.0 están desactivadas por defecto; hay que optar explícitamente. |
+| `agentKit.askAgentText` | — | Eliminado; usar `agentKit.askAgent`. |
+
+Regla de oro para handlers JS: en `askIAWithProviderMCP` la clave del objeto de opciones es siempre `provider`; el cuerpo de la petición HTTP (`request.body`) puede usar cualquier clave que elija el autor del endpoint, pero la convención recomendada es `"provider"` (no `"ai"`).
 
 ## Architecture notes for agents
 

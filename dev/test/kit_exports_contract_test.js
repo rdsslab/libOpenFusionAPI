@@ -1,4 +1,4 @@
-// Contrato estático entre la plataforma y @rdsslab/agentkit 0.5.0.
+// Contrato estático entre la plataforma y @rdsslab/agentkit 0.10.0.
 // Falla en link-time si el kit deja de exportar la API canónica o si alguien
 // reintroduce los alias eliminados. No necesita base de datos ni red.
 import assert from "node:assert/strict";
@@ -28,7 +28,7 @@ for (const name of [
   "continueWebAnswer",
   "shouldContinueWeb",
 ]) {
-  assert.equal(typeof agentKit[name], "function", `agentkit 0.5.0 must expose ${name}`);
+  assert.equal(typeof agentKit[name], "function", `agentkit 0.10.0 must expose ${name}`);
 }
 
 const listed = listFunctionsVars({ headers: {} }, { openfusionapi: {} }, "dev");

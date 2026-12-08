@@ -4,7 +4,7 @@
 
 [External Documentation](https://github.com/rdsslab/libAgentKit) 
 
-agentkit 0.5.0 opt-in orchestration: `askAgent` plus step decomposition, task-scoped profile guidance, textual tool fallback and bounded web continuation. Every improvement is off unless its option is enabled.
+agentkit 0.10.0 opt-in orchestration: `askAgent` plus step decomposition, task-scoped profile guidance, textual tool fallback and bounded web continuation. Every improvement is off unless its option is enabled.
 
 **Notes**
 
