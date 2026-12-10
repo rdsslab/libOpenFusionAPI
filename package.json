@@ -1,6 +1,6 @@
 {
   "name": "@rdsslab/libopenfusionapi",
-  "version": "15.0.4",
+  "version": "15.1.0",
   "description": "Library based on Fastify to create APIs quickly and easily from a web interface.",
   "scripts": {
     "test": "node ./dev/test/index.js",
@@ -92,7 +92,7 @@
     "ldapts": "^9.0.0",
     "luxon": "^3.5.0",
     "mariadb": "^3.2.2",
-    "mongoose": "^8.9.5",
+    "mongoose": "^9.13.4",
     "mongose": "^0.0.2-security",
     "mysql2": "^3.6.3",
     "node-forge": "^1.4.0",
