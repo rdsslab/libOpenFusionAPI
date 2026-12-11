@@ -7,6 +7,13 @@
 Source references: boot in `src/lib/index.js`, request lifecycle in
 `src/lib/server/runtime/*`, CORS/headers in `src/lib/server/runtime/registerCorePlugins.js`.
 
+> **Deployment CORS policy** (`src/lib/server/runtime/corsConfig.js`): since the security
+audit the default is to **deny** — no `CORS_ALLOWED_ORIGINS` ⇒ no
+`Access-Control-Allow-Origin` and no credentials. The pre-audit default reflected *any*
+Origin with `credentials: true`, which let any site make authenticated requests with the
+victim's browser credentials and read the reply. `CORS_REFLECT_ANY_ORIGIN=true` is the
+logged escape hatch. Per-endpoint `cors` still takes precedence over the deployment policy.
+
 ---
 
 ## 1. Server boot
@@ -126,11 +133,9 @@ flowchart TD
     AOK -- "yes" --> SETEP["Access-Control-Allow-Origin = * or request origin<br/>credentials → ACAC true"]
     AOK -- "no" --> RMEP["Remove ACAO + ACAC headers"]
 
-    EPC -- "no" --> DENY{"CORS_DEFAULT_DENY=true?"}
-    DENY -- "yes" --> RMDEF["Remove ACAO + ACAC headers"]
-    DENY -- "no" --> GLOB{"Global cors configured with<br/>origin: true or a function?"}
-    GLOB -- "yes" --> SETG["ACAO = request origin<br/>credentials → ACAC true"]
-    GLOB -- "no" --> SECHDR
+    EPC -- "no" --> GLOB{"corsAllowsRequest()?<br/>(allowlist CORS_ALLOWED_ORIGINS,<br/>o el escape hatch CORS_REFLECT_ANY_ORIGIN)"}
+    GLOB -- "sí" --> SETG["ACAO = request origin<br/>credentials → ACAC true"]
+    GLOB -- "no" --> RMDEF["Remove ACAO + ACAC headers"]
 
     SETEP --> SECHDR
     RMEP --> SECHDR

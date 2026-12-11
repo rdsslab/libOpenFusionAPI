@@ -439,6 +439,15 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la política CORS del despliegue. Reflejaba cualquier Origin con
+        // credentials:true; ahora es allowlist explícita o denegar, con el escape
+        // hatch registrado. Cubre también corsAllowsRequest, que es lo que evita
+        // que el hook onSend refleje por el mero hecho de ser función.
+        label: "cors_policy_test.js",
+        command: "node",
+        args: ["cors_policy_test.js"],
+      },
+      {
         // Puro: la validación del receptor de hooks de base de datos. Era público
         // y ejecutaba el cuerpo tal cual: con un payload falso un anónimo
         // invalidaba cachés y forzaba runOnce() de bots.
