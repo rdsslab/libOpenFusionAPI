@@ -319,6 +319,17 @@ async function runAllTests() {
         args: ["db_bigint_normalization_test.js"],
       },
       {
+        // Puro: la jwt_key de una app es un secreto por instalacion. Hasta ahora
+        // salia de un literal en el seed y `restoreAppFromBackup` la re-aplicaba
+        // en cada arranque, asi que ni se podia rotar a mano ni se podia confiar
+        // en ella: con la clave publica basta firmar `{apikey:{idapp,idclient}}`
+        // para entrar en la app. El helper solo resuelve que clave usar; sin el
+        // test, un cambio en el corte (conservar vs. regenerar) pasaria inadvertido.
+        label: "app_jwt_key_test.js",
+        command: "node",
+        args: ["app_jwt_key_test.js"],
+      },
+      {
         // Puro: el log de arranque no puede llevar la contrasena de la base de datos
         // de la plataforma. Sequelize muta el objeto `options` y le anade las
         // credenciales ya resueltas, asi que un volcado que al leer el codigo

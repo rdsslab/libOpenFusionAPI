@@ -7,7 +7,9 @@ export const demo_app = {
   "iduser": null,
   "enabled": true,
   "description": "App DEMO",
-  "jwt_key": "f30ce432-7b32-4267-8af3-3dfd7c0f7ed6",
+  // Sin jwt_key: es un secreto por instalación que genera restoreAppFromBackup
+  // (src/lib/db/appJwtKey.js). Nunca volver a hardcodearla aquí. La clave antigua
+  // se detecta y se rota en el primer arranque (ver appJwtKey.js).
   "createdAt": "2024-01-30T03:33:10.835Z",
   "updatedAt": "2025-11-22T05:07:07.329Z",
   "vrs": [
