@@ -18,6 +18,7 @@ import {
 } from "./interval_task.js";
 import { upsertApiClient } from "./apiclient.js";
 import { upsertApiKey } from "./apikey.js";
+import { resolveAppJwtKey } from "./appJwtKey.js";
 import { default_apps } from "./default/index.js";
 import { mapConCierre, crearCierraDePaso, limiteDesdeEntorno } from "./concurrency.js";
 import { system_app } from "./default/system.js";
@@ -893,6 +894,48 @@ export const upsertApp = async (
   }
 };
 
+/**
+ * Vuelve a firmar los tokens de las API keys de una app tras rotar su `jwt_key`.
+ *
+ * Los tokens de API key se guardan ya firmados en `ofapi_apikey.token`
+ * (`fnSaveApiKey`), no se generan al leerlos. Si la clave rota y no se re-firman,
+ * todas las keys existentes dejan de validar. Los tokens incluyen solo
+ * `idapp`/`idclient`, no el `idkey`, asi que basta con re-generarlos para cada
+ * fila con sus propias fechas de vigencia.
+ *
+ * `GenTokenJWT` se importa de forma dinamica: `functionVars.js` arrastra todas las
+ * librerias de los handlers y no debe cargarse desde la capa de base de datos
+ * durante un arranque normal.
+ *
+ * Un fallo al re-firmar no revierte la rotacion (la clave nueva ya esta escrita):
+ * se registra para que el operador sepa que debe regenerar esas keys a mano.
+ */
+async function resignAppApiKeys(idapp, jwtKey) {
+  try {
+    const { GenTokenJWT } = await import("../server/functionVars.js");
+    const rows = await ApiKey.findAll({ where: { idapp } });
+
+    for (const row of rows) {
+      const plain = row.toJSON ? row.toJSON() : row;
+      if (!plain?.idclient) continue;
+
+      const token = GenTokenJWT(
+        { apikey: { idapp, idclient: plain.idclient } },
+        plain.startAt,
+        plain.endAt,
+        jwtKey,
+      );
+
+      await row.update({ token });
+    }
+  } catch (error) {
+    console.error(
+      `[security] Could not re-sign ApiKeys for app ${idapp} after jwt_key rotation:`,
+      error?.message || error,
+    );
+  }
+}
+
 /*
  * DESHABILITADO (H35): saveAppWithEndpoints
  *
@@ -1009,10 +1052,12 @@ export const restoreAppFromBackup = async (app, options = {}) => {
       // se reutiliza el idapp existente para actualizar esa misma app en
       // lugar de intentar insertar una fila nueva que violaría la restricción
       // de unicidad del campo "app".
+      let existing_app_row = null;
       if (app.app) {
         const existing_app = await Application.findOne({
           where: { app: String(app.app).toLowerCase() },
         });
+        existing_app_row = existing_app;
 
         if (existing_app && existing_app.idapp !== app.idapp) {
           const old_idapp = app.idapp;
@@ -1049,6 +1094,29 @@ export const restoreAppFromBackup = async (app, options = {}) => {
               }
             });
           }
+        }
+      } else {
+        existing_app_row = await Application.findByPk(app.idapp);
+      }
+
+      // La `jwt_key` de una app es un secreto por instalación: nunca debe venir
+      // del seed ni de un backup. `restoreAppFromBackup` se ejecuta en cada
+      // arranque, así que si se dejara el valor del backup, cualquier rotación
+      // manual se revertiría en el siguiente boot. Se conserva la clave local
+      // (salvo que sea una de las filtradas del seed, que se rotan) y se genera
+      // una nueva si la app es nueva.
+      const jwt_resolution = resolveAppJwtKey(existing_app_row?.jwt_key);
+      app = { ...app, jwt_key: jwt_resolution.key };
+      if (jwt_resolution.rotated) {
+        const label = app.app || app.idapp;
+        if (existing_app_row?.jwt_key) {
+          console.log(
+            `[security] Rotated compromised jwt_key for app "${label}".`,
+          );
+        } else {
+          console.log(
+            `[security] Generated new jwt_key for app "${label}".`,
+          );
         }
       }
 
@@ -1165,6 +1233,14 @@ export const restoreAppFromBackup = async (app, options = {}) => {
 
         if (Array.isArray(app.keys) && app.keys.length > 0) {
           idkey_map = await restoreApiKeys(app.keys, app.idapp, idclient_map);
+        }
+
+        // Los tokens de API key se guardan ya firmados: si la clave de la app
+        // acaba de rotar, hay que re-firmarlos o todas las keys existentes
+        // dejarían de validar. Se hace después de restaurar `app.keys` para
+        // cubrir también las que vengan del backup.
+        if (jwt_resolution.rotated) {
+          await resignAppApiKeys(app.idapp, app.jwt_key);
         }
 
         // idendpoint del backup -> idendpoint real luego del upsert.

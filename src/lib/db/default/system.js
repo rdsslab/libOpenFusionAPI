@@ -21,7 +21,9 @@ export const system_app = {
   "iduser": null,
   "enabled": true,
   "description": "App System",
-  "jwt_key": "a6c042e9-5516-484f-a502-051fa8906331",
+  // Sin jwt_key: es un secreto por instalación que genera restoreAppFromBackup
+  // (src/lib/db/appJwtKey.js). Nunca volver a hardcodearla aquí. La clave antigua
+  // se detecta y se rota en el primer arranque (ver appJwtKey.js).
   "createdAt": "2025-11-21T22:04:52.650Z",
   "updatedAt": "2025-11-22T00:11:41.979Z",
   "vrs": [
