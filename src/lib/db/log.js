@@ -3,6 +3,50 @@ import { getEndpointByIdApp, getAllEndpoints } from "./endpoint.js";
 import { Op, Sequelize } from "sequelize";
 import dbsequelize from "./sequelize.js";
 import { getCorrectedNow } from "../server/timeSync.js";
+import { LOG_SENSITIVE_KEYS, redactSecrets } from "../server/redactSecrets.js";
+
+/**
+ * Campos de una fila de log que pueden llevar credenciales. Se redactan también
+ * al LEER: los logs escritos antes de que `EndpointLogger` redactara siguen en
+ * `ofapi_log`, y hay otras vías de escritura (`ofapi.log` desde un endpoint JS,
+ * `fnInsertLog`) que no pasan por el logger. `GET /system/log` solo pide
+ * `logs:read`, y esa fila contiene contraseñas y tokens de sesión.
+ */
+const REDACT_ON_READ_FIELDS = [
+  "req_headers",
+  "res_headers",
+  "query",
+  "body",
+  "params",
+  "response_data",
+  "message",
+];
+
+/** Redacta una fila plana de log (no muta el original). */
+function redactLogRow(log) {
+  const item = { ...log };
+  for (const field of REDACT_ON_READ_FIELDS) {
+    if (item[field] !== undefined) {
+      item[field] = redactSecrets(item[field], { keys: LOG_SENSITIVE_KEYS });
+    }
+  }
+  return item;
+}
+
+/** Redacta una instancia de Sequelize in-place, conservando el tipo de retorno. */
+function redactLogInstance(instance) {
+  for (const field of REDACT_ON_READ_FIELDS) {
+    const value = instance.get ? instance.get(field) : instance[field];
+    if (value === undefined) continue;
+    try {
+      instance.set(field, redactSecrets(value, { keys: LOG_SENSITIVE_KEYS }));
+    } catch (e) {
+      // Un valor no serializable se deja como estaba: perder la fila entera por
+      // no poder redactar un campo es peor que devolverla sin redactar.
+    }
+  }
+  return instance;
+}
 
 /**
  * Calcula una ventana [from, to] terminando en el instante actual, retrocediendo
@@ -619,11 +663,13 @@ export const getLogs = async (options = {}) => {
             }
           }
         });
-        return item;
+        return redactLogRow(item);
       });
     }
 
-    return logs;
+    // Sin `raw` las filas son instancias: se redactan sin cambiar el tipo de
+    // retorno, para no romper a quien llama esperando modelos.
+    return logs.map((log) => redactLogInstance(log));
   } catch (error) {
     console.error("❌ Error in getLogs:", error);
 

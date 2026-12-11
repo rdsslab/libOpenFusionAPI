@@ -442,6 +442,21 @@ async function runAllTests() {
         args: ["api_key_policy_test.js"],
       },
       {
+        // Puro: la redacción de secretos al persistir. Sin ella, un login fallado
+        // guardaba la contraseña en claro y el nivel 3 guardaba `Authorization` y
+        // `Cookie`, legibles desde `GET /system/log` con `logs:read`.
+        label: "redact_secrets_test.js",
+        command: "node",
+        args: ["redact_secrets_test.js"],
+      },
+      {
+        // Puro: la fila que sale de `EndpointLogger.getDataLog` ya no lleva
+        // credenciales (body, query, params y cabeceras).
+        label: "endpoint_logger_redaction_test.js",
+        command: "node",
+        args: ["endpoint_logger_redaction_test.js"],
+      },
+      {
         // Puro: las respuestas de aplicacion ya no entregan `jwt_key`, `vars` ni
         // `params`. La clave firma los tokens de API key de la app, asi que
         // leerla equivale a poder entrar como la app.

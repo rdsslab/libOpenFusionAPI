@@ -3,6 +3,7 @@ import { getIPFromRequest } from "../utils.js";
 import { getLogLevelForStatus } from "./utils.js";
 import { getCorrectedNow } from "../timeSync.js";
 import { isUuid } from "../validation.js";
+import { LOG_SENSITIVE_KEYS, redactSecrets } from "../redactSecrets.js";
 
 const DEFAULT_ID_APP = "62a03367-e2d5-459c-b236-b6878f546142";
 
@@ -73,8 +74,11 @@ export class EndpointLogger {
       response_data: undefined,
       // El objeto de excepción llega entero (message, data de contexto, statusCode) y el
       // `data` de un $_EXCEPTION_ puede ser el body completo: se recorta como el resto de
-      // los campos grandes en vez de entrar sin límite a la columna.
-      message: this.truncateData(reply?.openfusionapi?.lastResponse?.exception),
+      // los campos grandes en vez de entrar sin límite a la columna. También pasa por la
+      // redacción: una excepción que rebotó el body del caller no debe persistirlo.
+      message: this.truncateData(
+        this.redactLogData(reply?.openfusionapi?.lastResponse?.exception)
+      ),
       url: new URL(request.url, "http://localhost").pathname,
       log_level,
     };
@@ -83,21 +87,24 @@ export class EndpointLogger {
 
     if (log_level > 0) {
       if (log_level >= 2) {
-        data_log.query = request.query;
+        data_log.query = this.redactLogData(request.query);
         data_log.user_agent = request.headers["user-agent"];
 
         // eslint-disable-next-line no-unused-vars
         const { data_test, headers_test, description, rowkey, ctrl, ...safeParams } =
           handler_param;
-        data_log.params = safeParams;
-        data_log.body = this.truncateData(request.body);
+        data_log.params = this.redactLogData(safeParams);
+        data_log.body = this.truncateData(this.redactLogData(request.body));
       }
 
       if (log_level >= 3) {
-        data_log.req_headers = request.headers;
-        data_log.res_headers = reply.getHeaders();
+        // `request.headers` incluye `authorization` y `cookie` (el JWT de sesión).
+        // Se enmascaran las credenciales, no se quitan las cabeceras: hacen falta
+        // para depurar.
+        data_log.req_headers = this.redactHead(this.redactLogData(request.headers));
+        data_log.res_headers = this.redactHead(this.redactLogData(reply.getHeaders()));
         data_log.response_data = this.truncateData(
-          reply?.openfusionapi?.lastResponse?.data
+          this.redactLogData(reply?.openfusionapi?.lastResponse?.data)
         );
       }
     } else {
@@ -106,6 +113,36 @@ export class EndpointLogger {
     }
 
     return data_log;
+  }
+
+  /**
+   * Redacta secretos por nombre de clave antes de persistir. Es el mismo
+   * criterio que usa la auditoría (`auditService.sanitizeForAudit`), con las
+   * cabeceras propias de una petición HTTP añadidas: sin esto, un login fallido
+   * guardaba la contraseña en claro y el nivel 3 guardaba el `Authorization`
+   * completo, legibles desde `GET /system/log` con `logs:read`.
+   *
+   * No muta el original y devuelve el valor tal cual si no hay nada que
+   * redactar, para no convertir cada Buffer en un objeto.
+   */
+  redactLogData(value) {
+    return redactSecrets(value, { keys: LOG_SENSITIVE_KEYS });
+  }
+
+  /**
+   * Normaliza las cabeceras a minúsculas: Fastify las entrega así, pero un
+   * valor construido a mano (`reply.setHeader("Authorization", ...)`) puede no
+   * estarlo, y la redacción compara en minúsculas.
+   */
+  redactHead(headers) {
+    if (!headers || typeof headers !== "object") return headers;
+    if (Array.isArray(headers)) return headers;
+
+    const out = {};
+    for (const [key, value] of Object.entries(headers)) {
+      out[key.toLowerCase()] = value;
+    }
+    return out;
   }
 
   truncateData(data, maxLength = 10240) {
