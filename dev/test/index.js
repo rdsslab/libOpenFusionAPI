@@ -439,6 +439,21 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la validación del receptor de hooks de base de datos. Era público
+        // y ejecutaba el cuerpo tal cual: con un payload falso un anónimo
+        // invalidaba cachés y forzaba runOnce() de bots.
+        label: "db_hook_payload_test.js",
+        command: "node",
+        args: ["db_hook_payload_test.js"],
+      },
+      {
+        // Puro: la firma de esos hooks (HMAC del cuerpo + timestamp en ventana),
+        // que es lo que cubre al emisor en otro host y al falso emisor local.
+        label: "db_hook_signature_test.js",
+        command: "node",
+        args: ["db_hook_signature_test.js"],
+      },
+      {
         // Puro: la política de tokens de API key. `check_auth_Bearer` concedia
         // acceso comparando solo `apikey.idapp == idapp`, asi que un token con
         // un idclient inexistente entraba y deshabilitar la key no la invalidaba.

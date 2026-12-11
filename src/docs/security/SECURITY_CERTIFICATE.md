@@ -113,6 +113,29 @@ test harness, not a finding against the server code.
 
 ### 3.6 Password-recovery hardening (OTP)
 
+### 3.7 Database hook receiver hardening
+
+- `POST /database/hooks` was **public** (`access: 0`) and executed the request body
+  as-is: a forged `{model: "ofapi_bot", action: "afterUpsert"}` invalidated caches,
+  reset bot failure states and forced a `runOnce()`. It now answers **loopback
+  callers only** — the emitter is the server itself, posting to
+  `http://localhost:{PORT}/api/system/database/hooks/prd` — and a remote caller gets
+  `403 hook receiver is local only` even with the server bound to `0.0.0.0`.
+- With `OFAPI_DB_HOOK_SECRET` set, the emitter also signs the body:
+  `HMAC-SHA256(secret, `${ts}.${body}`)` with the timestamp inside the signature and a
+  **5-minute window**, so a captured signature is not reusable, and a local process
+  cannot forge a hook either. The comparison is constant-time.
+- The payload is validated against a whitelist: only the models the invalidation
+  service understands (`ofapi_application`, `ofapi_appvars`, `ofapi_endpoint`,
+  `ofapi_bot`) with their declared actions, and a capped field count. An invalid
+  payload answers `400` and touches nothing.
+- The event broadcast to WebSocket clients is a **normalized summary**
+  (`model`, `action`, and the identifying ids), never the caller's body: a hook can
+  no longer inject arbitrary text or tokens into the `/server/events` channel.
+- A deployment with **no secret configured** keeps working exactly as before from
+  loopback (loopback + payload validation is the gate), so nothing breaks on upgrade.
+- Validated by `db_hook_payload_test.js` and `db_hook_signature_test.js`.
+
 - `/user/forgotpassword` **never** reveals whether an account exists or a code was
   sent: it always returns `200` with a generic message (anti account-enumeration,
   covers A07/A08).

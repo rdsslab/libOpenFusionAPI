@@ -34,6 +34,8 @@ import { prefixTableName, modelHooks, BotBackup, BotLog, PasswordRecovery, Inter
 import { createLog } from "./db/log.js";
 import { createFunctionVM } from "./server/createFunctionVM.js";
 import { CreateMCPHandler } from "./server/endpoint/handlerBuild/mcp.js";
+import { verifyHookSignature } from "./server/runtime/hookSignature.js";
+import { validateHookPayload, toHookEvent } from "./server/runtime/hookPayload.js";
 import { setServerListening } from "./server/utils.js";
 import { getCorrectedNow } from "./server/timeSync.js";
 import { buildExposureNotice } from "./server/envExposure.js";
@@ -242,9 +244,52 @@ export default class ServerAPI extends EventEmitter {
     this._build();
   }
 
+  /**
+   * Receptor de los hooks de base de datos (`POST /database/hooks`).
+   *
+   * Tres controles, en este orden: acceso restringido a loopback (lo aplica la
+   * capa de autorización con `access: 4`), firma compartida si
+   * `OFAPI_DB_HOOK_SECRET` está definida, y validación del payload. Sin payload
+   * válido no se invalida ninguna caché ni se emite ningún evento.
+   *
+   * @returns {Promise<{ok: boolean, error?: string}>}
+   */
   async checkwebHookDB(request) {
-    this.dbHookCacheInvalidation.handleHookData(request?.body);
-    this._emitEndpointEvent("database_hook", request?.body);
+    const body = request?.body;
+    const client = getIPFromRequest(request);
+
+    // 1. Solo el propio servidor: el emisor (`emitHook`) llama a
+    // `http://localhost:{PORT}/api/system/database/hooks/prd`. Un llamador remoto
+    // no tiene por qué llegar aquí.
+    if (!AuthService.isLocalRequest(request)) {
+      console.warn(`[security] Hook rechazado (no loopback) desde ${client}`);
+      return { ok: false, code: 403, reason: "not_local", error: "hook receiver is local only" };
+    }
+
+    // 2. Firma compartida, si está configurada. Cubre el emisor en otro host
+    // (despliegue distribuido) y un proceso local que quiera falsear un hook.
+    const signature = verifyHookSignature(body, request?.headers || {});
+    if (!signature.ok) {
+      console.warn(`[security] Hook rechazado (firma: ${signature.reason}) desde ${client}`);
+      return {
+        ok: false,
+        code: 401,
+        reason: signature.reason,
+        error: `invalid hook signature (${signature.reason})`,
+      };
+    }
+
+    // 3. Payload: sin forma válida no se invalida ninguna caché ni se emite nada.
+    const validation = validateHookPayload(body);
+    if (!validation.ok) {
+      console.warn(`[security] Hook rechazado (payload: ${validation.error}) desde ${client}`);
+      return { ok: false, code: 400, reason: "invalid_payload", error: validation.error };
+    }
+
+    const hook = validation.value;
+    this.dbHookCacheInvalidation.handleHookData(hook);
+    this._emitEndpointEvent("database_hook", toHookEvent(hook));
+    return { ok: true, code: 200, event: toHookEvent(hook) };
   }
 
   async _build() {
