@@ -1,4 +1,5 @@
 import { validateEndpointContext } from "./contracts.js";
+import { isCacheableMethod } from "./cacheKeyPolicy.js";
 
 /**
  * Indica si el request realmente intentó autenticarse: traía credenciales en el
@@ -116,7 +117,11 @@ export class EndpointRequestFlowService {
 
       let handler_param = request?.openfusionapi?.handler?.params || {};
       if (handler_param?.idendpoint && handler_param?.cache_time > 0) {
-        this.endpoints.setCache(handler_param?.url_key, request, reply);
+        // El método se comprueba también aquí y no solo en EndpointCache: es la
+        // misma regla, y conviene que se vea en el sitio que decide.
+        if (isCacheableMethod(request.method)) {
+          this.endpoints.setCache(handler_param?.url_key, request, reply);
+        }
       }
 
       this.emitEndpointEvent("request_completed", {
@@ -186,7 +191,8 @@ export class EndpointRequestFlowService {
       if (
         handlerEndpoint.params &&
         handlerEndpoint.params.cache_time &&
-        handlerEndpoint.params.cache_time > 0
+        handlerEndpoint.params.cache_time > 0 &&
+        isCacheableMethod(request.method)
       ) {
         let hash_request = this.endpoints.hash_request(
           request,

@@ -3096,7 +3096,7 @@ export const system_app = {
       "price_kb_response": 1,
       "keywords": "mcp,server,OpenFusionAPI",
       "code": "",
-      "cache_time": 10,
+      "cache_time": 0,
       "createdAt": "2026-02-17T14:03:38.449Z",
       "updatedAt": "2026-02-17T14:03:38.449Z"
     },

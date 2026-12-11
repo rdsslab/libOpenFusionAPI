@@ -439,6 +439,14 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la clave de caché de respuestas. Era hash({body, query, url_key}):
+        // ignoraba quién llamaba y el método, así que dos cuentas compartían
+        // entrada (fuga de respuesta) y un POST cacheado no ejecutaba la escritura.
+        label: "cache_key_policy_test.js",
+        command: "node",
+        args: ["cache_key_policy_test.js"],
+      },
+      {
         // Puro: la política CORS del despliegue. Reflejaba cualquier Origin con
         // credentials:true; ahora es allowlist explícita o denegar, con el escape
         // hatch registrado. Cubre también corsAllowsRequest, que es lo que evita

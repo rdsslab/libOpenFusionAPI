@@ -45,20 +45,28 @@ Handler table (keys of the `Handlers` map):
 
 ---
 
+> **Cache key** (`src/lib/server/runtime/cacheKeyPolicy.js`): the key includes the
+> **HTTP method** and the **caller identity** (a hash of the `Authorization` header or of
+> the `OFAPI_TOKEN` cookie, `anonymous` when there are none). Before the security audit
+> the key was only `{body, query, url_key}`, so two callers with the same body shared the
+> entry —one received the other's response without executing anything— and a cached POST
+> (`POST /mcp/server`, which runs write tools, had `cache_time: 10`) returned the previous
+> result **without running the operation**. Non-idempotent methods are not cached at all.
+
 ## 2. Cache (HIT / MISS)
 
 ```mermaid
 flowchart TD
-    A["handleApiRequest"] --> C{"cache_time > 0?"}
+    A["handleApiRequest"] --> C{"cache_time > 0 and<br/>method is cacheable?<br/>(GET/HEAD/OPTIONS/QUERY)"}
     C -- "no" --> RUN["runHandler directly"]
-    C -- "yes" --> H["hash_request = hash(app, resource, env, method)<br/>getPayload"]
+    C -- "yes" --> H["hash_request = hash(method, caller identity,<br/>body, query, url_key) → getPayload"]
     H --> HIT{"data_cache present?"}
     HIT -- "yes" --> HDR["X-Cache: HIT<br/>restore cached headers"]
     HDR --> R200["respond 200 with cached data"]
     HIT -- "no" --> MISS["X-Cache: MISS"]
     MISS --> RUN
     RUN --> RESP{"onResponse"}
-    RESP --> WRITE{"cache_time > 0<br/>and idendpoint?"}
+    RESP --> WRITE{"cache_time > 0 and idendpoint<br/>and method is cacheable?"}
     WRITE -- "yes" --> SET["setCache(url_key, request, reply)"]
     WRITE -- "no" --> END["finish"]
 ```
