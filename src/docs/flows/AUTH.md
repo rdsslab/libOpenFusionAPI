@@ -40,12 +40,18 @@ flowchart TD
     LAST --> CLEAR["setCookie OFAPI_TOKEN=''<br/>maxAge 5 (clears stale cookie)"]
     CLEAR --> OK{"user.login truthy?"}
     OK -- "yes" --> COOK["Header Authorization: Bearer token<br/>setCookie OFAPI_TOKEN=token<br/>(httpOnly, Secure if https, sameSite Lax)"]
-    COOK --> R200["200 { login, user, token,<br/>refresh_token, exp_seconds }"]
+    COOK --> R200["200 { login, user, token,<br/>refresh_token, exp_seconds,<br/>must_change_password }"]
     OK -- "no" --> BAD
 ```
 
-> `change_password` is returned in the user payload (it is **not** enforced server-side on
-> login); the client is expected to force the change flow when `true`.
+> `change_password` is returned in the user payload **and enforced server-side**: while the
+> flag is pending, the session can only reach the self-service endpoints
+> (`/user/changepassword`, `/system/logout/0.01`, the recovery flow) and every other request
+> answers `401`. The check reads the row from the database on each request, so rotating the
+> password restores access immediately. `login` reports it as `must_change_password: true`,
+> and `OFAPI_ENFORCE_CHANGE_PASSWORD=false` turns the restriction off. Which accounts the
+> boot seeds and how their first password is decided:
+> [../auth/SEED_AND_PROVISIONING.md](../auth/SEED_AND_PROVISIONING.md).
 
 ---
 

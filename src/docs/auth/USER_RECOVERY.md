@@ -20,7 +20,18 @@ flows:
 | Flag | Meaning |
 |---|---|
 | `enabled` | If `false`, the user cannot log in and receives no recovery code. |
-| `change_password` | If `true`, the password must be changed at next login. It is set to `true` by default on creation and by an **admin reset**; it is cleared when the user changes the password or redeems a recovery OTP. The client reads it from the login response and is expected to force the change. |
+| `change_password` | If `true`, the password must be changed at next login. It is set to `true` by default on creation and by an **admin reset**; it is cleared when the user changes the password or redeems a recovery OTP. |
+
+> **The flag is enforced, not advisory.** While it is pending, the session can only reach the
+> self-service endpoints (`/user/changepassword`, `/system/logout/0.01`, the recovery flow);
+> every other request answers `401`. The check reads the row from the database on every
+> request, so rotating the password restores access immediately, without waiting for the
+> token to expire. `login` reports it as `must_change_password: true`, and
+> `OFAPI_ENFORCE_CHANGE_PASSWORD=false` is the switch to turn the restriction off.
+
+> Which accounts the boot seeds, and how their first password is decided
+> (`OFAPI_ADMIN_PASSWORD`, random printed once, `OFAPI_SEED_ACCOUNTS`,
+> `OFAPI_FORCE_PASSWORD_CHANGE`): [Seeded Accounts & Instance Provisioning](./SEED_AND_PROVISIONING.md).
 
 ---
 

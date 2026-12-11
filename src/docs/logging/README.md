@@ -128,6 +128,14 @@ the level that generated the log (section 2):
 - Level 2 rows: `query`, `body`, `params` reflect the request inputs.
 - Level 3 rows: additionally `req_headers`, `res_headers` and `response_data`.
 
+> **Credentials are redacted, both on write and on read.** Secret-named fields
+> (`password`, `token`, `authorization`, `cookie`, `jwt_key`, …) are stored as
+> `[REDACTED]`, so `ofapi_log` never held a usable credential: an endpoint logs
+> the request body and headers from level 2/3, and `/system/log` is readable with
+> `logs:read`. The same filter runs when reading, which also covers rows written
+> before the fix and the other write paths (`ofapi.log` from a JS endpoint,
+> `POST /system/log`). Reference: `src/lib/server/redactSecrets.js`.
+
 So passing `lightweight=false` lets you verify that a configured `ctrl.log` level
 was actually applied. `lightweight=false` is accepted both from the URL query
 string (`?lightweight=false`) and from a JSON body (`{"lightweight": false}`).
