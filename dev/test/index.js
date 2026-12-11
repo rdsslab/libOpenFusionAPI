@@ -450,6 +450,16 @@ async function runAllTests() {
         args: ["redact_secrets_test.js"],
       },
       {
+        // Puro: el hash de contraseña. Era HMAC-SHA256 SIN SAL con la JWT_KEY
+        // (un diccionario rompía todo el servidor) y `passwordMatches` aceptaba
+        // además la igualdad en texto plano. Ahora es PBKDF2 + sal, con
+        // auto-detección de formato para poder subir las iteraciones sin
+        // dejar hashes huérfanos.
+        label: "password_hash_test.js",
+        command: "node",
+        args: ["password_hash_test.js"],
+      },
+      {
         // Puro: la fila que sale de `EndpointLogger.getDataLog` ya no lleva
         // credenciales (body, query, params y cabeceras).
         label: "endpoint_logger_redaction_test.js",
