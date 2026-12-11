@@ -84,6 +84,7 @@ import { FunctionRegistryService } from "./server/runtime/FunctionRegistryServic
 import { DbHookCacheInvalidationService } from "./server/runtime/DbHookCacheInvalidationService.js";
 import { ServerReadyOrchestrator } from "./server/runtime/ServerReadyOrchestrator.js";
 import { defaultAuthPolicy, defaultCorsPolicy } from "./server/runtime/policies.js";
+import { buildCorsConfig } from "./server/runtime/corsConfig.js";
 import { BackgroundTaskManager } from "./server/background_tasks.js";
 import { asyncStatusRoute, asyncResultRoute } from "./server/routes/async.js";
 
@@ -330,6 +331,23 @@ export default class ServerAPI extends EventEmitter {
     const www_dir = "www";
     const rutaDirectorio = path.join(process.cwd(), www_dir);
 
+    // Política CORS del despliegue: allowlist explícita o denegar. El valor por
+    // defecto antiguo (reflejar cualquier origen con credenciales) era el
+    // hallazgo #10; el escape hatch queda registrado en el arranque.
+    const deploymentCorsConfig = buildCorsConfig();
+    if (deploymentCorsConfig.reflectAny) {
+      console.warn(
+        "[security] CORS: se está REFLEJANDO cualquier origen (CORS_REFLECT_ANY_ORIGIN / " +
+          "CORS_DEFAULT_DENY=false). Cualquier sitio puede hacer peticiones autenticadas con " +
+          "las credenciales del navegador del usuario. Usa CORS_ALLOWED_ORIGINS."
+      );
+    } else if (deploymentCorsConfig.allowedOrigins.length === 0) {
+      console.warn(
+        "[security] CORS: sin CORS_ALLOWED_ORIGINS se DENIEGA cualquier origen cruzado. " +
+          "Si una consola (GUI) llama a la API desde el navegador, añade su origen a la lista."
+      );
+    }
+
     await registerCorePlugins({
       fastify: this.fastify,
       maxBodyBytes: this.maxBodyBytes,
@@ -345,17 +363,7 @@ export default class ServerAPI extends EventEmitter {
         fs,
       },
       corsConfig: {
-        // Reflect the caller origin by default so credentialed requests stay CORS-compliant.
-        // Deployments that need a narrower policy can still override this with corsPolicy.
-        origin: (origin, cb) => {
-          if (!origin) {
-            cb(null, false);
-            return;
-          }
-
-          cb(null, origin);
-        },
-        credentials: true,
+        ...buildCorsConfig(),
         allowedHeaders: ["Content-Type", "Authorization"],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "QUERY"],
       },

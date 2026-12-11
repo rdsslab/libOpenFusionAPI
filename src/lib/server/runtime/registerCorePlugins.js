@@ -1,6 +1,5 @@
 import { normalizeEndpointCors, isOriginAllowed } from "./endpointCorsPolicy.js";
-
-const corsDefaultDeny = process.env.CORS_DEFAULT_DENY === "true";
+import { corsAllowsRequest } from "./corsConfig.js";
 
 export async function registerCorePlugins({
   fastify,
@@ -41,8 +40,16 @@ export async function registerCorePlugins({
   const resolvedCorsConfig =
     typeof corsPolicy === "function" ? corsPolicy(corsConfig) : corsConfig;
 
+  // Los campos internos de la política (allowedOrigins, reflectAny) son para el
+  // hook de abajo: no se pasan al plugin.
+  const {
+    allowedOrigins: _allowedOrigins,
+    reflectAny: _reflectAny,
+    ...corsPluginOptions
+  } = resolvedCorsConfig || {};
+
   await fastify.register(cors, {
-    ...resolvedCorsConfig,
+    ...corsPluginOptions,
   });
 
   fastify.addHook("onSend", async (request, reply, payload) => {
@@ -71,19 +78,21 @@ export async function registerCorePlugins({
           reply.raw.removeHeader("Access-Control-Allow-Origin");
           reply.raw.removeHeader("Access-Control-Allow-Credentials");
         }
-      } else if (corsDefaultDeny) {
-        reply.raw.removeHeader("Access-Control-Allow-Origin");
-        reply.raw.removeHeader("Access-Control-Allow-Credentials");
-      } else if (
-        resolvedCorsConfig?.origin === true ||
-        typeof resolvedCorsConfig?.origin === "function"
-      ) {
+      } else if (corsAllowsRequest(resolvedCorsConfig, requestOrigin)) {
+        // El origen está en la allowlist del despliegue (o en el escape hatch
+        // CORS_REFLECT_ANY_ORIGIN). La comprobación real no puede ser "la config
+        // es una función": reflejar por eso habría reventado la allowlist.
         reply.raw.removeHeader("Access-Control-Allow-Origin");
         reply.raw.setHeader("Access-Control-Allow-Origin", requestOrigin);
         if (resolvedCorsConfig?.credentials === true) {
           reply.raw.removeHeader("Access-Control-Allow-Credentials");
           reply.raw.setHeader("Access-Control-Allow-Credentials", "true");
         }
+      } else {
+        // Origen no permitido: se quitan las cabeceras que @fastify/cors hubiera
+        // puesto, para que el navegador bloquee la lectura.
+        reply.raw.removeHeader("Access-Control-Allow-Origin");
+        reply.raw.removeHeader("Access-Control-Allow-Credentials");
       }
     }
 
