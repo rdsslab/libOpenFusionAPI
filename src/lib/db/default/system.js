@@ -12775,7 +12775,7 @@ export const system_app = {
       "price_kb_request": 1,
       "price_kb_response": 1,
       "keywords": "",
-      "code": "ofapi.server.checkwebHookDB(request);\n",
+      "code": "const hook = await ofapi.server.checkwebHookDB(request);\nif (!hook.ok) {\n  $_EXCEPTION_(hook.error, { reason: hook.reason }, hook.code);\n}\n$_RETURN_DATA_ = hook;\n",
       "cache_time": 0,
       "createdAt": "2025-11-21T22:04:52.725Z",
       "updatedAt": "2025-11-22T00:11:42.108Z"
@@ -16226,8 +16226,13 @@ export const system_app = {
  *
  * Reglas:
  *   1. `PUBLIC_ENDPOINTS` se quedan en `access: 0` porque sin ellas nadie puede
- *      autenticarse (login, recuperación de contraseña, webhooks/WebSocket).
+ *      autenticarse (login, recuperación de contraseña, WebSocket).
  *      `/server/version` también es pública: la GUI la consulta antes del login.
+ *      `POST /database/hooks` sigue en esta lista a propósito —lo emite el propio
+ *      servidor contra `localhost` y no tiene sesión que presentar—, pero el
+ *      receptor ya no se fía del cuerpo: valida que el llamador sea loopback, la
+ *      firma compartida (`OFAPI_DB_HOOK_SECRET`) y el payload. Ver
+ *      src/lib/server/runtime/hookSignature.js y hookPayload.js.
  *   2. Cualquier otro endpoint que hoy sea público pasa a `access: 2` (Bearer).
  *   3. Los antiguos `access: 3` (Bearer + Basic) pasan a `access: 2`. En la app
  *      `system` el runtime ya ignoraba el fallback Basic; el cambio alinea el
@@ -16244,6 +16249,8 @@ const PUBLIC_ENDPOINTS = new Set([
   "POST /user/resetpassword/confirm",
   "GET /user/recovery/options",
   "GET /apiclient/login",
+  // Sigue siendo público (no necesita sesión: lo emite el propio servidor), pero
+  // el receptor valida loopback + firma + payload en `checkwebHookDB`.
   "POST /database/hooks",
   "WS /websocket/hooks",
   "WS /websocket/server",

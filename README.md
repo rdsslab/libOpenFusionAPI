@@ -315,6 +315,7 @@ Copy [env.example](env.example) to `.env` and adjust the values for your setup. 
 | `OFAPI_FORCE_PASSWORD_CHANGE` | Force the password change on first login even when the password came from `OFAPI_ADMIN_PASSWORD` | `false` | No |
 | `OFAPI_ENFORCE_CHANGE_PASSWORD` | While a user still has the change pending, restrict the session to the self-service endpoints | `true` | No |
 | `OFAPI_TOKEN_TTL_SECONDS` | Session token lifetime, used when the user row has no explicit `exp_time` and for the accounts the default-users seed creates. Session tokens cannot be revoked on every path, so the default is deliberately short | `900` (15 min) | No |
+| `OFAPI_DB_HOOK_SECRET` | Shared secret for the database hook receiver (`POST /database/hooks`). The emitter is the server itself against localhost and the receiver only answers loopback callers; with this set, the body is also signed (HMAC + 5-minute window) | empty | No |
 | `OFAPI_ALLOW_EMPTY_PASSWORD_RESTORE` | Restore the seed password when a seeded row exists with an **empty** password column. Off: without a password the account cannot log in and the door in is the OTP flow | `false` | No |
 | `AUTH_LEGACY_KEYS` | Old `JWT_KEY` values accepted as a password-hash fallback during a rolling migration; the row is re-hashed on first successful login | — | No |
 | `OFAPI_SQL_POOL_VALIDATE_IDLE_MS` | Idle-time threshold (ms) before validating a pooled SQL connection | `30000` | No |

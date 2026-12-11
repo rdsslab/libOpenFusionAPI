@@ -4,6 +4,7 @@ import path from "path";
 import { Buffer } from "node:buffer";
 import jwt from "jsonwebtoken";
 import { internal_url_post_hooks } from "./utils_path.js"; //
+import { getHookSecret, signHookBody } from "./runtime/hookSignature.js";
 import * as uuid from "uuid";
 import uFetch from "@rdsslab/uFetch";
 import Zod from "zod";
@@ -68,6 +69,15 @@ export async function emitHook(data) {
   try {
     const fnUrlae = new URLAutoEnvironment({ environment: "prd", port: PORT });
     const uF = fnUrlae.create(internal_url_post_hooks, false);
+
+    // Con secreto compartido configurado, el emisor firma el cuerpo: el receptor
+    // lo verifica (ventana de 5 min) y así un hook falso —incluso local— no pasa.
+    const secret = getHookSecret();
+    if (secret) {
+      const { ts, signature } = signHookBody(data, secret);
+      uF.addHeader("x-ofapi-hook-ts", String(ts));
+      uF.addHeader("x-ofapi-hook-signature", signature);
+    }
 
     let r = await uF.post({ data: data });
     let resp = await r.json();
