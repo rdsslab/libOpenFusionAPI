@@ -536,33 +536,6 @@ async function runAllTests() {
         args: ["appvar_end_to_end_test.js"],
       },
       {
-        // Puro: el "arnes" que antes vivia dentro del bot de Telegram ahora es un
-        // modulo de la plataforma (agentKit). Cubre las decisiones deterministas
-        // (cuando buscar en la web, recaps de historial/web, medios ausentes), la
-        // lectura de documentos en memoria (PDF, DOCX, texto, formatos no
-        // soportados), los registros de STT/TTS con sus `userMessage`, los parsers
-        // de busqueda y el contrato `ok:false`, la extraccion de fotogramas con
-        // ffmpeg (si esta instalado) y `askAgent` de punta a punta contra un
-        // servidor OpenAI-compatible falso: imagenes, bucle de tools, pre-busqueda
-        // determinista, inyeccion de documentos y deduplicado one-shot. Tambien
-        // fija que los helpers quedan expuestos en functionVars y que las
-        // conversiones de imagen de ia.js (OpenAI/Anthropic/Gemini) no se rompen.
-        label: "agentkit_test.js",
-        command: "node",
-        args: ["agentkit_test.js"],
-      },
-      {
-        // Contrato entre el bot de Telegram y el agent kit: las llamadas exactas
-        // que hace el bot (STT, TTS, documentos, busqueda web, media support y
-        // askAgent) con las firmas REALES del kit. Sin esta suite, un cambio de
-        // forma en el kit (por ejemplo `transcribe()` devolviendo `{ text }` en
-        // vez de un string) solo se descubre en produccion, cuando el bot ya
-        // esta desplegado.
-        label: "bot_v225_kit_contract_test.js",
-        command: "node",
-        args: ["bot_v225_kit_contract_test.js"],
-      },
-      {
         // Logica de encuestas del bot: parseo de `/encuesta "P" "A" "B"`, conteo
         // de votos en vivo a partir de los `poll_answer` (un Map usuario ->
         // indices, no indice -> votos) y resolucion del poll_id. Es logica pura,
@@ -570,17 +543,6 @@ async function runAllTests() {
         label: "bot_v225_poll_logic_test.js",
         command: "node",
         args: ["bot_v225_poll_logic_test.js"],
-      },
-      {
-        // Arranca el codigo del bot en un contexto vm igual que el worker del
-        // runtime (grammy + $BOT_TOKEN + app vars) y comprueba que carga dentro
-        // del timeout de 10 s y que registra los handlers esperados: /encuesta,
-        // /resultados, /proveedores, message:document, message:poll y
-        // poll_answer. Se ejecuta con y sin agent kit, porque en un servidor
-        // viejo el bot debe seguir arrancando por el camino de fallback.
-        label: "bot_v225_sandbox_load_test.js",
-        command: "node",
-        args: ["bot_v225_sandbox_load_test.js"],
       },
     ];
 

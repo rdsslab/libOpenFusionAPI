@@ -56,10 +56,7 @@ In schemas and MCP tools, the `log_level` field accepts these values (0-3) and m
 -   `$_RETURN_STATUS_` — Optional integer between **200 and 399** to answer with a status other than 200. Assign it before the code ends; leaving it unset keeps 200.
 -   `uFetchAutoEnv` — Built-in helper for calling other endpoints within the same OpenFusionAPI instance.
 -   `request_xlsx_body_to_json(request)` — Built-in async helper that parses a multipart/form-data XLSX upload into a JSON array.
--   `askIAWithProviderMCP(options)` — Built-in async helper for AI chats with optional MCP tool usage.
--   `askAgent(options)` — Stateless provider-agnostic agent turn (tools, deterministic web pre-search, in-memory documents/media, grounding and one result envelope). See `libraries/askAgent.md`.
--   `AgentSession(options)` — Stateful conversation over `askAgent`: owns history and hybrid memory, recalls past facts, compacts long contexts and emits events. See `libraries/AgentSession.md`.
--   `listMcpTools(options)` — Built-in async helper that lists the tools exposed by one or more MCP servers.
+-   `agentKit` — Namespace of the `@rdsslab/agentkit` package, exposed to JS handlers as a library. Inspect `Object.keys(agentKit)` to see the exports available in the installed version. See `libraries/agentKit.md`.
 -   `ffmpeg` / `ffprobe` — Safe wrappers over the system binaries (`ffmpeg.run(args, options)` / `ffprobe.run(args, options)`). They use `child_process.spawn` with `shell:false` and argument arrays (no command injection via shell), assume binaries are installed in `PATH` (if missing, `run()` rejects with an `ENOENT` error), and capture stdout/stderr with size limits (no streaming/progress callbacks). See `libraries/ffmpeg.md` and `libraries/ffprobe.md` for the full contract.
 
 `$_RETURN_STATUS_` in detail:
@@ -184,7 +181,6 @@ $_RETURN_DATA_ = await resp.json();
 
 **AI Chat Example with MCP support**:
 ```javascript
-const result = await askIAWithProviderMCP({
   provider: {
     modelProvider: "ollama",
     model: "qwen2.5-coder:1.5b",
@@ -211,7 +207,6 @@ const result = await askIAWithProviderMCP({
 $_RETURN_DATA_ = result;
 ```
 
-`askIAWithProviderMCP(options)` contract:
 - `options.provider` is required and must include at least `model`.
 - `options.prompts` is required and accepts a string, an array of strings, or an array of `{ role, content }` messages.
 - `options.mcpServers` is optional and accepts items with `name`, `url`, optional `headers`, optional `timeout`, and optional `transportPriority`.
@@ -224,11 +219,8 @@ Prompt normalization guidance:
 - For new endpoints, prefer a single canonical input field named `prompts`.
 - For compatibility-oriented endpoints, a practical precedence is `body.prompts ?? body.prompt ?? body.messages` for POST and `query.prompts ?? query.prompt ?? query.messages` for GET.
 - Prefer structured chat messages like `{ role, content }` when system instructions or multi-turn context matter.
-- For GET endpoints, `query.prompts` often arrives as a JSON string, so parse it before calling `askIAWithProviderMCP` when the caller sends an array or message objects.
 
 Recommended MCP workflow for agents:
-- If the available tools are unknown, call `listMcpTools` first to discover the server capabilities.
-- Then call `askIAWithProviderMCP` with the selected MCP servers.
 - When the result looks inconsistent, enable `includeDiagnostics` and inspect `result.messages`, `result.tools`, and `result.toolExecutions` before assuming hidden state or prompt reuse.
 
 Recommended `request.body` convention for AI endpoints:
@@ -275,7 +267,6 @@ const provider = {
   apiKey: body.provider?.apiKey,
 };
 
-const result = await askIAWithProviderMCP({
   provider,
   mcpServers: Array.isArray(body.mcpServers) ? body.mcpServers : [],
   prompts: body.prompts ?? body.prompt ?? body.messages,
@@ -313,7 +304,6 @@ if (!provider || typeof provider !== "object") {
   });
 }
 
-const result = await askIAWithProviderMCP({
   provider,
   mcpServers,
   prompts,
@@ -332,7 +322,6 @@ Seed/runtime note:
 Discovery-only snippet for MCP servers:
 
 ```javascript
-const tools = await listMcpTools({
   mcpServers: request.body?.mcpServers ?? [],
 });
 

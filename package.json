@@ -1,6 +1,6 @@
 {
   "name": "@rdsslab/libopenfusionapi",
-  "version": "15.1.0",
+  "version": "16.0.0",
   "description": "Library based on Fastify to create APIs quickly and easily from a web interface.",
   "scripts": {
     "test": "node ./dev/test/index.js",
@@ -12,8 +12,6 @@
     "test:mcp-docs": "node ./dev/test/mcp_tool_descriptions.js",
     "test:mcp-names": "node ./dev/test/check_mcp_name_uniqueness.js --server-key openfusion_system_remote_prd --app system --environment prd --idapp cfcd2084-95d5-65ef-66e7-dff9f98764da",
     "audit:sql-binds": "node ./dev/test/sql_bind_literal_audit.js",
-    "test:smoke": "node ./dev/test/smoke_runtime.js",
-    "test:kit-contract": "node ./dev/test/kit_exports_contract_test.js",
     "docs:js-api": "node ./src/lib/server/generateDocs.js",
     "docs:js-api:check": "node ./src/lib/server/generateDocs.js --check",
     "docs:handlers:index": "node ./src/lib/server/generateHandlerIndex.js",

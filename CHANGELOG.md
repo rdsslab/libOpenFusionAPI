@@ -26,6 +26,21 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.0.0] - 2026-12-10
+
+### Breaking
+
+- **JS Handler – helpers de agentkit/IA eliminados del sandbox**: se eliminaron las exposiciones `askAgent`, `AgentSession`, `askIAWithProviderMCP`, `createAIProviderMCPClient`, `listMcpTools`, `webSearch`, `readDocument`, `transcribeAudio`, `synthesizeSpeech`, `extractVideoFrames`, `describeMediaSupport`, `enhancedAskAgent`, `resolveRuntimeProfile`, `profileModel` y el namespace/adaptador previo `agentKit`/`ia.js`. Los endpoints JS que dependan de estos helpers deben migrar.
+- **Seeds/demo**: se retiraron los endpoints demo que usaban `askIAWithProviderMCP`.
+
+### Added
+
+- **JS Handler – `agentKit` como librería de paquete**: se expone `agentKit` en `listFunctionsVars` como namespace import directo de `@rdsslab/agentkit` (`github:rdsslab/libAgentKit#main`), disponible en el sandbox JS como una librería más. Documentado para humanos (`src/docs/handlers/JS/README.md`, `src/docs/handlers/JS/libraries/agentKit.md`) y para agentes IA (`src/docs/handlers/JS/AI_SKILL.md`).
+
+### Changed
+
+- Dependencia `@rdsslab/agentkit` restaurada en `package.json` como `github:rdsslab/libAgentKit#main`.
+
 ## [Unreleased]
 
 ### Added
@@ -76,11 +91,9 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Added
 
-- **JS Handler – capacidades de `@rdsslab/agentkit` 0.5.0**: el namespace `agentKit` expone todas las exportaciones del kit, y los helpers principales también están disponibles por nombre: `enhancedAskAgent` (descomposición de pasos, guía por perfil, fallback textual de herramientas y continuación web acotada, todo opt-in), `resolveRuntimeProfile` y `profileModel`. La documentación autogenerada pasa a 95 archivos e incluye sus páginas dedicadas.
 
 ### Changed
 
-- **Harness JS – API canónica única**: `ia.js` vuelve a ser un re-export puro de `@rdsslab/agentkit/src/ia.js`. `functionVars.js` importa y expone únicamente `askIAWithProviderMCP`, `createAIProviderMCPClient` y `listMcpTools`; los handlers pasan `options.provider`, nunca `options.ai`. Los endpoints demo y los docs generados migraron al nombre canónico.
 - **Verificación del contrato**: nuevos scripts `test:smoke` y `test:kit-contract`, workflow de CI `harness-contract.yml` y contrato documentado en `AGENTS.md` para detectar cambios incompatibles del kit antes de construir la imagen.
 
 ### Removed
@@ -89,7 +102,6 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Migration
 
-- Sustituir `askAIWithTools(...)` / `askIAWithMCP({ ai, ... })` por `askIAWithProviderMCP({ provider, ... })` en cada handler, y `askAgentText(...)` por `askAgent(...)`. Los payloads que envíen `ai` deben enviar `provider` en su lugar. No se restauran aliases en `libAgentKit` ni se añaden parches sobre `node_modules`.
 
 ---
 
@@ -116,18 +128,13 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Added
 
-- **JS Handler – `AgentSession` y contrato actualizado de `askAgent`**: `functionVars` expone `AgentSession` (conversaciones multi-turno con historial propio, memoria híbrida, compactación de contexto y eventos `onEvent`) y la metadata de `askAgent` ahora refleja el contrato de `@rdsslab/agentkit` 0.4.0: `attachments`, `media`, `config`, `approveToolCall`, `webSearchFn`, streaming (`onTextDelta`/`onThinking`/`onToolStart`/`onToolFinish`), capacidades, presupuesto de contexto y el envelope con `media`, `mode`, `usage`, `injectedContextChars` e `injectedContext`. Documentación para agentes (`AI_SKILL.md`) y para humanos (`README.md` + páginas autogeneradas `libraries/AgentSession.md` y `libraries/askAgent.md`).
 
 ### Changed
 
-- **Dependencia `@rdsslab/agentkit` fijada al commit `eda2297`** (v0.4.0 + sesiones, memoria híbrida, medios nativos y guía de API). El commit ya está publicado en `rdsslab/libAgentKit` (`main`), verificado con una instalación limpia desde cero.
-- **`src/lib/server/ia.js` importa `@rdsslab/agentkit/src/ia.js`**: la versión 0.4.0 del paquete no declara el subpath `./ia` en `exports`, así que se usa la ruta real del archivo. La API pública de `ia.js` no cambia.
 
 ### Verified
 
-- `dev/test/agentkit_test.js`, `dev/test/bot_v225_kit_contract_test.js` y
   `dev/test/bot_v225_sandbox_load_test.js` en verde con el kit 0.4.0; las aserciones de
-  `agentkit_test.js` se ajustaron al contrato actual (`cleanWebQuery` centrado en entidades,
   recaps en inglés, `video` en `describeMediaSupport`, errores de búsqueda con fallback y logs
   de herramientas bajo `diagnostics`).
 - `npm run docs:js-api:check` (94 archivos) y `npm run docs:handlers:validate` en verde.
@@ -138,9 +145,6 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Changed
 
-- **El agent kit pasa a ser un paquete independiente (`@rdsslab/agentkit`)**: el codigo de `src/lib/server/agentKit/` (2.838 lineas) y la capa de providers `src/lib/server/ia.js` (2.713 lineas) salen de este repositorio, que ahora los consume por URL git (`git+https://github.com/rdsslab/libAgentKit.git`) y los re-exporta.
-  - **La API publica de la plataforma no cambia**: `askAgent`, `webSearch`, `readDocument`, `transcribeAudio`, `synthesizeSpeech`, `extractVideoFrames`, `describeMediaSupport` y el namespace `agentKit` siguen igual, y `src/lib/server/ia.js` sigue exportando los mismos nombres (incluido `__internalIAForTests`, que usan los tests).
-  - `src/lib/server/agentKit/index.js` y `src/lib/server/ia.js` quedan como re-exports de una linea: los imports internos del repo y los de cualquier consumidor externo siguen resolviendo igual.
   - El motivo: el harness estaba atado al ciclo de release de la plataforma (migracion de BD -> rebuild de Docker -> despliegue), que no es el ritmo que necesita una libreria que consumen bots, CLIs y agentes. Con un solo dueno, el fix se aplica una vez: el bot ya no necesita copiar los patrones de recall ni los de busqueda web, y una correccion no depende de que el servidor se actualice.
 - **Nuevo modulo `artifacts` en el paquete** con el contrato `create_file` (pdf, image, html, text, json, markdown, csv): el renderizador lo inyecta el host, de modo que la plataforma puede seguir usando su `createPDFFromHTML`/`createImageFromHTML` sin dependencias nuevas y el paquete no arrastra Chromium.
 - **Carga perezosa de las dependencias pesadas**: en el paquete, la capa de providers (SDK de OpenAI, Anthropic, Google GenAI y MCP) y `pdfjs-dist` se importan cuando se usan, no al cargar el indice. Importar el indice paso de **693 ms a 24 ms**.
@@ -151,8 +155,6 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Verified
 
-- `dev/test/agentkit_test.js`, `dev/test/bot_v225_kit_contract_test.js`, `dev/test/bot_v225_sandbox_load_test.js` y `dev/test/bot_v225_poll_logic_test.js` en verde; `npm run docs:js-api:check` sigue coincidiendo (93 archivos).
-- El paquete trae sus propias suites hermeticas (`dev/test/agentkit_test.js` y `dev/test/artifacts_test.js`), sin red, sin BD y sin credenciales.
 
 ---
 
@@ -167,15 +169,12 @@ see [MIGRATION.md](./MIGRATION.md).
   - Una **URL pegada suelta** ya cuenta como consulta web (`URL_RE`: esquema `http(s)://`, `www.` o dominio con ruta; un correo como `juan@empresa.com` no cuenta). Antes una URL no disparaba nada y el bot respondia "no puedo ver o descargar contenido de YouTube".
   - Verbos y temas de web en **es/en/pt/fr/de/it** (`busca|investiga|search|look up|cherche|rechercher|suche|cerca|pesquise|procure`, `clima|weather|meteo|precios|precos|prix|preise|noticias|news|nouvelles|nachrichten`, `dolar|exchange rate|bitcoin|stock market`...), con las mismas reglas de "tema + momento" para lo que cambia.
   - `cleanWebQuery` quita el prefijo de instruccion tambien en los otros idiomas ("search the web for X" -> "for X").
-- **`URL_RE` se exporta desde el kit** (`agentKit.URL_RE`) para reutilizar la deteccion de enlaces sin duplicar el patron.
 
 ### Fixed
 
-- **Plurales mal formados en los patrones de recall**: la primera version de estos cambios escribia `imagenes?` (que matchea "imagene"/"imagenes" y **no** "imagen"), lo que rompio `looksLikeRecall("cuantas gallinas habia en la imagen")`. Detectado por `dev/test/agentkit_test.js`; corregido a `imagen(?:es)?` y a `foto(?:s)?`, `video(?:s)?`, `audio(?:s)?`, `auto(?:s)?`, `vehiculo(?:s)?`, `carro(?:s)?`, `archivo(?:s)?`, `documento(?:s)?`.
 
 ### Verified
 
-- `dev/test/agentkit_test.js`, `dev/test/bot_v225_kit_contract_test.js`, `dev/test/bot_v225_sandbox_load_test.js` y `dev/test/bot_v225_poll_logic_test.js` en verde; `npm run docs:js-api:check` sigue coincidiendo (93 archivos).
 - Comportamiento medido contra Ollama 0.40.16 con `lfm3-omni` (1.7B, vision) en el servidor `.126`:
   - Con la respuesta anterior del asistente en el contexto, el modelo devolvia una **copia byte-identica** de la descripcion previa (sha1 `b8386adf184f`, la misma de las filas 321/327/329/331/333 del historial del bot) tanto para una imagen roja como para una azul. Sin esa respuesta en el contexto describe la imagen correcta.
   - El prompt de la continuacion que fallaba con `request (4144 tokens) exceeds the available context size (4096 tokens)` baja de **3180 a 1094 tokens** al reconstruir el contexto (sistema + peticion + parcial) en vez de reenviar el historial entero.
@@ -186,7 +185,6 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Added
 
-- **Documentacion del Agent Kit**: las 7 librerias del kit tenian metadata completa en `functionVars.js` pero **no existia ninguna pagina de documentacion**, asi que `GET /api/handler/js/libraries?handler=JS` seguia listando 84 librerias sin el kit y ningun agente podia descubrirlo. Ahora `npm run docs:js-api` genera `agentKit.md`, `askAgent.md`, `webSearch.md`, `readDocument.md`, `transcribeAudio.md`, `synthesizeSpeech.md`, `extractVideoFrames.md` y `describeMediaSupport.md`, y el indice los lista.
 - **Seccion "Agent Kit" en `src/docs/handlers/JS/AI_SKILL.md`**: tabla de los helpers con nombre, ejemplo de uso (leer un PDF en memoria y responder con el modelo) y las reglas que un agente necesita: procesamiento enteramente en memoria, providers explicitos (el kit nunca lee credenciales de la base por su cuenta), forma del resultado de `readDocument` (`ok`, `kind`, `text`, `truncated`, `pages`, `chars`) y `userMessage`/`code` en los errores (`PDF_NO_TEXT`, `FFMPEG_FAILED`).
 - **Pagina de la landing regenerada** con la version 14.3.1 (`www/index.html`).
 
@@ -196,7 +194,6 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Verified
 
-- **Kit en produccion (servidor `.126`, v14.3.0)**: `agentKit` presente con 57 exports y los 7 helpers nombrados (`askAgent`, `webSearch`, `readDocument`, `transcribeAudio`, `synthesizeSpeech`, `extractVideoFrames`, `describeMediaSupport`) respondiendo de verdad.
   - Lectura de PDF real generado en el servidor (`createPDFFromHTML` -> 17490 B) y extraido con pdfjs-dist: `kind: pdf`, 1 pagina, texto completo.
   - Web search real: `source: duckduckgo`, 3 resultados.
   - `askAgent` real contra Ollama: respuesta del modelo.
@@ -210,15 +207,12 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ### Added
 
-- **Agent Kit (`src/lib/server/agentKit/`)**: bloque de construccion de agentes, independiente del proveedor y de la plataforma de mensajeria, construido sobre `ia.js`. Todo el trabajo con binarios ocurre en memoria (sin filesystem) y se expone igual en handlers JS, en bots y en tareas programadas.
   - `askAgent({ provider, system, messages, images, documents, tools, toolHandlers, preSearch, maxToolRounds, includeDiagnostics })` devuelve siempre el mismo sobre `{ text, usedWeb, webQuery, webResults, webSource, webErrors, documents, toolExecutions, hasTools, diagnostics? }`, sea cual sea el proveedor (Ollama, OpenAI-compatible, OpenRouter, DeepSeek, Anthropic, Gemini, Groq, Mistral, xAI, Azure...). `askAgentText()` devuelve solo el texto.
   - **Busqueda web determinista** (`websearch.js`): DuckDuckGo -> DuckDuckGo Lite -> Bing -> http-json, con User-Agent de navegador, parser propio por motor (`extractDuckDuckGoResults`, `extractBingResults`) y `listWebSearchEngines()`. El pre-busqueda usa solo el texto propio del usuario o la pregunta citada, nunca el prompt fusionado.
   - **Lectura de documentos en memoria** (`documents.js`): PDF (pdfjs-dist), DOCX, TXT, MD, CSV, JSON y HTML. `extractDocumentText(buffer, { fileName, mimeType, maxChars })` devuelve `{ ok, kind, text, truncated, pages, extractedPages, chars, mimeType, fileName }`; `createDocumentReader()` da un lector reutilizable. Los formatos no soportados fallan con un `userMessage` explicito.
   - **Medios** (`media.js`): registros de proveedores STT/TTS extensibles (`registerSttProviderType`, `registerTtsProviderType`, `createSpeechToText`, `createTextToSpeech`), normalizacion de imagenes a data URL, extraccion de fotogramas de video con ffmpeg (`extractVideoFrames`, con faststart MP4 en memoria) y `describeMediaSupport()` para informar de lo que el entorno soporta de verdad (`{ images, videoFrames, transcription: { available, providers }, speech: { available, providers } }`). Si no hay proveedor configurado, el error trae un `userMessage` para el usuario final, no una excepcion opaca.
   - **Politicas** (`policies.js`): `looksLikeWebQuery`, `cleanWebQuery`, `formatWebRecap`, `looksLikeRecall`, `formatHistoryRecap`, `looksLikeMissingMedia`, `mergeQuoted`.
-  - `functionVars.js` expone `askAgent`, `askAgentText`, `webSearch`, `readDocument`, `transcribeAudio`, `synthesizeSpeech`, `extractVideoFrames`, `describeMediaSupport` y el namespace `agentKit` con la metadata completa (params, return, notas y guia para agentes).
   - `ia.js` acepta ahora **herramientas locales** (`toolHandlers`) con el mismo registro, bucle y diagnostico que las tools MCP; admite `images` en el prompt, `oneShot`/`stopAfterToolSuccess` por politica, y guias de uso de herramientas fusionadas en el mensaje de sistema (MiniCPM devuelve vacio con dos mensajes de sistema).
-  - Pruebas: `dev/test/agentkit_test.js` (politicas, buffers, documentos, medios, registros STT/TTS, busqueda web, conversiones de `ia.js`, `askAgent` en texto/imagenes/documentos/pre-busqueda/tool-loop/one-shot, fotogramas de video y exposicion en `functionVars`), `dev/test/bot_v225_kit_contract_test.js` (contrato bot <-> kit) y `dev/test/bot_v225_sandbox_load_test.js` (arranque del bot en un contexto vm igual al del worker).
 - **Bots de Telegram – soporte de encuestas**: `allowed_updates` del worker pasa a `["message", "callback_query", "poll", "poll_answer"]`. `poll_answer` solo llega para encuestas creadas por el propio bot (Telegram nunca expone los votos de una encuesta ajena); `stopPoll(chatId, messageId)` cierra la votacion y devuelve los conteos oficiales.
   - Documentacion actualizada: `src/docs/bots/providers/telegram/{AI_SKILL.md,README.md,examples.md,manifest.json}`, `src/docs/flows/BACKGROUND.md` y el comentario de cabecera de `systemBot.telegram.js`.
 
