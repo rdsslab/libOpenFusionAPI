@@ -89,8 +89,8 @@ flowchart TD
     subgraph handle["handleApiRequest (EndpointRequestFlowService)"]
         HANDLE["reply already sent?"] -->|"no"| CTX["validateEndpointContext<br/>set ip_request"]
         CTX --> EVSTART["emit 'request_start'"]
-        EVSTART --> CACHE{"cache_time > 0?"}
-        CACHE -- "yes" --> HASH["hash_request + getPayload"]
+        EVSTART --> CACHE{"cache_time > 0<br/>and method is cacheable<br/>(GET/HEAD/OPTIONS/QUERY)?"}
+        CACHE -- "yes" --> HASH["hash_request (method + caller identity<br/>+ body + query + url_key)"]
         HASH --> HIT{"Cache HIT?"}
         HIT -- "yes" --> XHIT["X-Cache: HIT<br/>restore headers + respond 200"]
         HIT -- "no" --> XMISS["X-Cache: MISS"]
@@ -105,7 +105,7 @@ flowchart TD
     RESPHOOK --> TIMING["compute response time (hrtime)"]
     TIMING --> TRACK["trackAuthFailure<br/>if statusCode==401 → rateLimitService.recordFailure"]
     TRACK --> LOG["saveLog (ofapi_log)"]
-    LOG --> SETCACHE{"cache_time > 0?<br/>set cache"}
+    LOG --> SETCACHE{"cache_time > 0<br/>and method is cacheable?<br/>set cache"}
     SETCACHE -- "yes" --> WRITE["setCache(url_key)"]
     SETCACHE -- "no" --> EVEND
     WRITE --> EVEND["emit 'request_completed'"]

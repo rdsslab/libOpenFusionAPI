@@ -440,7 +440,7 @@ BEGIN CATCH
 END CATCH
 ```
 
-**`cache_time`** — set on the endpoint (in seconds) to cache the JSON response and avoid repeated identical queries:
+**`cache_time`** — set on the endpoint (in seconds) to cache the JSON response and avoid repeated identical queries. The cache key includes the HTTP method and the caller, so it only applies to `GET`/`HEAD`/`OPTIONS`/`QUERY`: **non-idempotent methods are never cached** (a cached POST would return the previous result without executing the operation).
 - `0` — no cache (default, use for writes and real-time reads)
 - `30` – `120` — short-lived cache for frequently-read, rarely-changing data
 - `300` – `600` — longer cache for expensive queries on stable master data

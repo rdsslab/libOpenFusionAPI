@@ -1,6 +1,7 @@
 import hash from "object-hash";
 import { Buffer } from "node:buffer";
 import { get_url_params } from "../utils_path.js";
+import { buildCacheKeyInput, isCacheableMethod } from "../runtime/cacheKeyPolicy.js";
 
 /**
  * Manages all cache-related operations for the endpoint registry.
@@ -40,22 +41,28 @@ export class EndpointCache {
     return false;
   }
 
+  /**
+   * Clave de caché: método + identidad del llamador + cuerpo + query + endpoint.
+   *
+   * Sin método ni identidad, dos usuarios con el mismo cuerpo compartían entrada
+   * (fuga de respuesta entre cuentas) y un POST cacheado devolvía el resultado
+   * anterior sin ejecutar la operación. Ver
+   * src/lib/server/runtime/cacheKeyPolicy.js.
+   */
   hash_request(request, endpoint_key) {
-    return hash(
-      {
-        body: request.body,
-        query: request.query,
-        url_key: endpoint_key,
-      },
-      {
-        algorithm: "sha256",
-        respectType: true,
-        unorderedObjects: false,
-      }
-    );
+    return hash(buildCacheKeyInput(request, endpoint_key), {
+      algorithm: "sha256",
+      respectType: true,
+      unorderedObjects: false,
+    });
   }
 
   setCache(url_key, request, reply) {
+    // Un POST/PUT/PATCH/DELETE no se cachea aunque el endpoint tenga cache_time.
+    if (!isCacheableMethod(request.method)) {
+      return;
+    }
+
     let ep = this._ep[url_key];
 
     if (ep) {
