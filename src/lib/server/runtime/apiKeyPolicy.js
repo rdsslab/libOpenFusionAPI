@@ -12,6 +12,8 @@
  */
 
 /** Estados de ApiClient que pueden usar una API key (los mismos que acepta `loginApiClient`). */
+import { isTokenVersionRevoked } from "./tokenVersionPolicy.js";
+
 export const API_CLIENT_STATUS_OK = ["active", "initial"];
 
 /** ¿Está `now` dentro de [startAt, endAt]? Un extremo ausente es abierto. */
@@ -51,6 +53,13 @@ export function isApiKeyTokenUsable(apikey, endpointIdapp, client, keys = [], no
 
   // Comparación estricta de strings: antes era `==`, que con dos undefined daba true.
   if (String(apikey.idapp) !== String(endpointIdapp)) return false;
+
+  // Revocación por versión: un cliente suspendido, borrado o con la contraseña
+  // cambiada invalida los tokens emitidos antes. La fila ya se lee, así que no
+  // cuesta ninguna consulta extra.
+  if (isTokenVersionRevoked(client?.token_version, apikey.token_version)) {
+    return false;
+  }
 
   if (!isApiClientUsable(client, now)) return false;
 

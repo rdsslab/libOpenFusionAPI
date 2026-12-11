@@ -188,11 +188,28 @@ export async function fnLogin(params) {
 export async function fnLogout(params) {
   let r = { data: undefined, code: 204 };
   try {
-    // TODO: ver la forma de hacer un logout correctamente e invalide el token
-    params.reply.set("OFAPI_TOKEN", undefined);
+    // Borrar la cookie no invalida el JWT: sigue siendo válido hasta su `exp`.
+    // Subir `token_version` sí: todas las sesiones de este usuario emitidas antes
+    // quedan fuera (en system se corta aquí; en el resto de apps, al caducar).
+    // Ver src/lib/server/runtime/tokenVersionPolicy.js.
+    const tokenUser = params?.request?.openfusionapi?.user?.admin;
+    let revoked = false;
+    if (tokenUser?.iduser) {
+      const { bumpUserTokenVersion } = await import("../../../../../db/user.js");
+      revoked = await bumpUserTokenVersion(tokenUser.iduser);
+    }
+
+    // `reply.set` no existe en Fastify (eso hacía que el logout respondiera 500
+    // siempre); @fastify/cookie ofrece clearCookie, que sí borra la cookie.
+    try {
+      params.reply.clearCookie("OFAPI_TOKEN", { path: "/" });
+    } catch (e) {
+      console.error("fnLogout clearCookie:", e?.message || e);
+    }
 
     r.data = {
       logout: true,
+      sessions_revoked: revoked,
     };
     r.code = 200;
   } catch (error) {

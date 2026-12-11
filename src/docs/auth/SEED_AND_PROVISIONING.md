@@ -170,7 +170,58 @@ there, or the OTP flow once the customer configures email/Telegram on their own 
 
 ---
 
-## 8. See also
+## 8. Session revocation (token_version)
+
+A JWT is a bearer token: while its signature is valid and it has not expired, the
+server accepts it. Before this there was no way to revoke one — `logout` only
+deleted the cookie, and changing the password left the open sessions alive.
+
+The design constraint was **no new table and no extra query per request**. So the
+revocation state lives in a field the authorization path already reads:
+
+| Field | Who carries it | Who reads it |
+|---|---|---|
+| `ofapi_user.token_version` | user tokens (`login`) | the **system** app path, which already re-reads the user row |
+| `ofapi_api_client.token_version` | API key tokens (`POST /apikey`) | the API-key path, which already reads the client row since the API key validation |
+
+The token carries `token_version` inside its payload, and **the row wins**: if the
+row's version is greater than the claim, the token was issued before a revocation
+and is rejected (`src/lib/server/runtime/tokenVersionPolicy.js`).
+
+Triggers that bump the version:
+
+| Event | Effect |
+|---|---|
+| `POST /system/logout/0.01` | all sessions of that user issued before are out |
+| `POST /user/changepassword` | the same, so a stolen token does not survive a password rotation |
+| `POST /user/resetpassword` (admin reset) | the same |
+| `enabled: false` on a user | the same (beyond the `enabled` check the system app already did) |
+| API client password change | all API key tokens of that client are out, including the ones issued before the fix |
+| API client suspended / inactive | the same |
+
+Two deliberate details:
+
+- **A token without the claim counts as version 0.** Nothing is ever rejected for
+  having a "strange" claim, only for being older than the row. A format bug
+  cannot lock everyone out; an explicit bump does expel.
+- **`logout` returns `sessions_revoked`** so the client knows the revocation
+  actually happened.
+
+### What it does not cover
+
+The version is only checked where the row is already read. For endpoints of apps
+other than `system`, a user token is still verified as a pure JWT: those sessions
+live until their `exp`. That is why the default session lifetime is short
+(`OFAPI_TOKEN_TTL_SECONDS`, 900 s) and why rotating `JWT_KEY` is the kill switch:
+it invalidates **every human session at once** (API keys are unaffected, they use
+the per-app signing key that is random per installation since the security audit).
+
+To shorten sessions that already exist, lower `exp_time` per user or rotate
+`JWT_KEY`.
+
+---
+
+## 9. See also
 
 - [USER_RECOVERY.md](./USER_RECOVERY.md): user CRUD, self-service change, admin reset, OTP
   recovery and its AppVars.

@@ -275,6 +275,11 @@ export const User = dbsequelize.define(
       type: DataTypes.STRING,
     },
     change_password: { type: DataTypes.BOOLEAN, defaultValue: true },
+    // Revocación de sesiones sin tabla de por medio: el token lleva este número y
+    // el camino de autorización lo compara con la fila. Un bump (logout, cambio de
+    // contraseña, reset, baja) expulsa todas las sesiones emitidas antes.
+    // Ver src/lib/server/runtime/tokenVersionPolicy.js.
+    token_version: { type: DataTypes.BIGINT, defaultValue: 0 },
     start_date: {
       type: DataTypes.DATE,
       allowNull: false,
@@ -2063,6 +2068,9 @@ export const ApiClient = dbsequelize.define(
       defaultValue: "initial",
     },
     change_password: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+    // Igual que en ofapi_user: revoca de golpe todos los tokens de API key de este
+    // cliente cuando se deshabilita, se borra o se le cambia la contraseña.
+    token_version: { type: DataTypes.BIGINT, defaultValue: 0 },
     first_name: { type: DataTypes.STRING(200), allowNull: true },
     last_name: { type: DataTypes.STRING(200), allowNull: true },
     email: { type: DataTypes.STRING(150), allowNull: false },

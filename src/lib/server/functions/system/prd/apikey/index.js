@@ -9,6 +9,7 @@ import {
   getApiKeyByFilters,
 } from "../../../../../db/apikey.js";
 import { getAppById } from "../../../../../db/app.js";
+import { ApiClientfindByIdOrUsername } from "../../../../../db/apiclient.js";
 import {
   recordAudit,
   AUDIT_ACTIONS,
@@ -93,8 +94,25 @@ export async function fnUpsertApiKey(params) {
       return r;
     }
 
+    // El token viaja con la versión del cliente: si se suspende, se borra o se le
+    // cambia la contraseña, los tokens emitidos antes quedan revocados.
+    let clientTokenVersion = 0;
+    if (ak.idclient) {
+      try {
+        const rows = await ApiClientfindByIdOrUsername({ idclient: ak.idclient });
+        clientTokenVersion = Number(rows?.[0]?.token_version) || 0;
+      } catch (error) {
+        console.error("Error resolving token_version for apikey:", error?.message || error);
+      }
+    }
+
     //ak.token = 'OFAPI_KEY@' + GenTokenJWT({ apikey: { idapp: ak.idapp, idclient: ak.idclient } }, ak.startAt, ak.endAt, key);
-    ak.token = GenTokenJWT({ apikey: { idapp: ak.idapp, idclient: ak.idclient } }, ak.startAt, ak.endAt, key);
+    ak.token = GenTokenJWT(
+      { apikey: { idapp: ak.idapp, idclient: ak.idclient }, token_version: clientTokenVersion },
+      ak.startAt,
+      ak.endAt,
+      key,
+    );
 
     let data = await upsertApiKey(ak);
 
