@@ -1,6 +1,7 @@
 import { Op } from "sequelize";
 import { ApiClient, ApiKey, Application } from "./models.js";
 import { EncryptPwd, CreateRandomPassword, passwordMatches } from "../server/auth.js";
+import { resolveSeedPassword, logSeedPassword } from "./seedPassword.js";
 import { GenToken } from "../server/functionVars.js";
 import { validatePasswordSecurity } from "./utils.js";
 import dbsequelize from "./sequelize.js";
@@ -391,9 +392,10 @@ export async function deleteApiClient(idclient) {
 }
 
 export const defaultApiClient = async () => {
-  // El cliente por defecto usa credenciales conocidas (apiuser/apiuser). En
-  // producción no debe recrearse en cada arranque. El flag no borra clientes
-  // existentes: solo impide que el seed los cree o repare.
+  // El cliente por defecto usaba credenciales conocidas (apiuser/apiuser), que
+  // iban literal en este archivo: cualquiera con el repo entraba como cliente de
+  // API. Ahora la clave sale de `OFAPI_ADMIN_PASSWORD` (desarrollo/CI) o se
+  // genera al azar y se imprime UNA vez al crearla.
   if (String(process.env.OFAPI_DISABLE_DEFAULT_USERS ?? "").toLowerCase() === "true") {
     console.warn(
       `[${new Date().toISOString()}] Seed: creacion del api client por defecto deshabilitada (OFAPI_DISABLE_DEFAULT_USERS=true).`
@@ -401,9 +403,10 @@ export const defaultApiClient = async () => {
     return true;
   }
 
+  const seedPassword = resolveSeedPassword();
+
   const defaultClient = {
     username: "apiuser",
-    password: "apiuser",
     data: {
       first_name: "api",
       last_name: "user",
@@ -422,18 +425,19 @@ export const defaultApiClient = async () => {
       // El usuario "apiuser" no existe, se realiza la inserción
       await ApiClient.create({
         username: defaultClient.username,
-        password: EncryptPwd(defaultClient.password),
+        password: EncryptPwd(seedPassword.password),
         ...defaultClient.data,
       });
+      logSeedPassword("api client", defaultClient.username, seedPassword);
       return true;
     }
 
     // Recuperación extrema de clave: la fila existe pero la clave está
     // vacía/nula (borrada a propósito desde la DB); se restaura la default.
     if (existingUser.password == null || String(existingUser.password).trim() === "") {
-      await existingUser.update({ password: EncryptPwd(defaultClient.password) });
+      await existingUser.update({ password: EncryptPwd(seedPassword.password) });
       console.warn(
-        `[${new Date().toISOString()}] Seed: el api client default '${defaultClient.username}' tenia la clave vacia; se restauro la clave por defecto.`
+        `[${new Date().toISOString()}] Seed: el api client default '${defaultClient.username}' tenia la clave vacia; se restauro la clave por defecto (${seedPassword.explicit ? "OFAPI_ADMIN_PASSWORD" : "aleatoria, verla arriba"}).`
       );
     }
 

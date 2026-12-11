@@ -1,5 +1,11 @@
 import { customError } from "../server/utils.js";
-import { EncryptPwd, passwordMatches, CreateRandomPassword } from "../server/auth.js";
+import {
+  EncryptPwd,
+  passwordMatches,
+  CreateRandomPassword,
+  isChangePasswordPending,
+  isChangePasswordEnforced,
+} from "../server/auth.js";
 import { GenToken, JWTKEY } from "../server/functionVars.js";
 import { validatePasswordSecurity } from "./utils.js";
 import { validateCtrlSchema, fullAccessCtrl, adminCtrl, emptyCtrl } from "../server/permissions.js";
@@ -9,6 +15,7 @@ import { Op } from "sequelize";
 import { createHmac, randomInt } from "crypto";
 import { getAppVarsByIdApp } from "./appvars.js";
 import { parseAppVarBoolean } from "./appvarType.js";
+import { resolveSeedPassword, logSeedPassword } from "./seedPassword.js";
 
 const DEFAULT_TOKEN_SECONDS = 3600; // 1 hora
 const REFRESH_TOKEN_SECONDS = 3600; // 1 hora
@@ -236,10 +243,16 @@ export async function updateUser(iduser, data) {
 }
 
 /**
- * Usuarios creados por defecto al arranque con su clave por defecto.
- * Las claves cumplen validatePasswordSecurity (>=8, mayúscula, minúscula,
- * dígito y carácter especial) y obligan a cambiar la clave en el primer
- * ingreso (change_password=true).
+ * Usuarios creados por defecto al arranque. Sus contraseñas YA NO van literales
+ * en el código: con ellas en el repositorio, un despliegue recién instalado
+ * quedaba accesible con `admin/Adm1n@0penFusion!` para cualquiera que hubiera
+ * leído el repo. Las resuelve `seedPassword.js`:
+ *
+ *  - `OFAPI_ADMIN_PASSWORD` definida => esa para todas las cuentas por defecto
+ *    (desarrollo y CI, que necesitan credenciales conocidas). El operador la
+ *    eligió, así que no se fuerza el cambio en el primer ingreso.
+ *  - Si no => una aleatoria por cuenta, impresa UNA vez al crearla y con
+ *    `change_password` activo: la sesión queda restringida hasta rotarla.
  *
  * Seguridad: si la fila existe con la clave vacía/nula, la clave por defecto
  * NO se restaura salvo que se active explícitamente la env var
@@ -250,24 +263,20 @@ export async function updateUser(iduser, data) {
 const DEFAULT_USERS = [
   {
     username: "superopenfusionapi",
-    password: "Sup3r@0penFusion!",
     systemAdmin: true,
     data: { first_name: "super", last_name: "user", email: "superopenfusionapi@example.com", ctrl: adminCtrl() },
   },
   {
     username: "client_api",
-    password: "Cl13nt@0penFusion!",
     data: { first_name: "client", last_name: "api", email: "superopenfusionapi@example.com", ctrl: fullAccessCtrl() },
   },
   {
     username: "admin",
-    password: "Adm1n@0penFusion!",
     systemAdmin: true,
     data: { first_name: "admin", last_name: "user", email: "admin@example.com", ctrl: adminCtrl() },
   },
   {
     username: "demo",
-    password: "D3m0@0penFusion!",
     data: {
       first_name: "demo",
       last_name: "user",
@@ -304,20 +313,26 @@ export const defaultUser = async () => {
   }
 
   try {
+    const seedPassword = resolveSeedPassword();
+
     for (const def of DEFAULT_USERS) {
       const existingUser = await User.findOne({
         where: { username: def.username },
-        attributes: ["iduser", "password", "ctrl"],
+        attributes: ["iduser", "password", "ctrl", "change_password"],
       });
 
       if (!existingUser) {
-        // El usuario default no existe, se realiza la inserción
+        // El usuario default no existe, se realiza la inserción.
+        const password = seedPassword.password;
         await User.create({
           username: def.username,
-          password: EncryptPwd(def.password),
-          change_password: true,
+          password: EncryptPwd(password),
+          // Clave aleatoria => cambio obligario. Clave elegida por el operador
+          // (OFAPI_ADMIN_PASSWORD) => no se fuerza.
+          change_password: !seedPassword.explicit,
           ...def.data,
         });
+        logSeedPassword("usuario", def.username, seedPassword);
         continue;
       }
 
@@ -328,9 +343,10 @@ export const defaultUser = async () => {
       if (existingUser.password == null || String(existingUser.password).trim() === "") {
         if (process.env.OFAPI_ALLOW_EMPTY_PASSWORD_RESTORE === "true") {
           await existingUser.update({
-            password: EncryptPwd(def.password),
-            change_password: true,
+            password: EncryptPwd(seedPassword.password),
+            change_password: !seedPassword.explicit,
           });
+          logSeedPassword("usuario", def.username, seedPassword);
           console.warn(
             `[${new Date().toISOString()}] Seed: el usuario default '${def.username}' tenia la clave vacia; se restauro la clave por defecto (flag OFAPI_ALLOW_EMPTY_PASSWORD_RESTORE) con cambio obligatorio.`
           );
@@ -396,6 +412,14 @@ export async function login(username, password) {
 
     let u = user.toJSON();
     delete u.password;
+
+    // Cambio de contraseña obligatoria. Se emite el token igual (hace falta para
+    // llamar a /user/changepassword), pero la respuesta lo dice y la sesión
+    // queda restringida a los endpoints de autoservicio mientras el flag siga
+    // puesto. Ver `AuthService.check_auth_Bearer`.
+    const mustChangePassword =
+      isChangePasswordEnforced() && isChangePasswordPending(u.change_password);
+
     const tokenSeconds =
       Number.isFinite(Number(u.exp_time)) && Number(u.exp_time) > 0
         ? Number(u.exp_time)
@@ -422,6 +446,9 @@ export async function login(username, password) {
       token: token,
       refresh_token: refresh_token,
       exp_seconds: tokenSeconds,
+      // Distinto de la columna `change_password`: dice si la sesión queda
+      // restringida de verdad (puede estar desactivado por entorno).
+      must_change_password: mustChangePassword,
     };
   } catch (error) {
     return error;
