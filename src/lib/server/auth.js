@@ -35,6 +35,27 @@ export function CreateRandomPassword(prefix = "rp") {
 }
 
 /**
+ * ¿Tiene este usuario el cambio de contraseña obligatorio pendiente?
+ *
+ * `change_password` es bool
+ */
+export function isChangePasswordPending(flag) {
+  return flag === true || flag === "true" || flag === 1 || flag === "1";
+}
+
+/**
+ * ¿Está activo el bloqueo por cambio de contraseña? Por defecto SÍ: una cuenta
+ * sembrada con clave aleatoria (o una marcada por un reset) no debería poder
+ * usar la API antes de rotarla.
+ *
+ * `OFAPI_ENFORCE_CHANGE_PASSWORD=false` lo desactiva para entornos de
+ * desarrollo/CI que necesitan credenciales conocidas sin el paso extra.
+ */
+export function isChangePasswordEnforced() {
+  return String(process.env.OFAPI_ENFORCE_CHANGE_PASSWORD ?? "true").toLowerCase() !== "false";
+}
+
+/**
  * Formato del hash de contraseña: PBKDF2-HMAC-SHA512 con sal aleatoria por
  * contraseña. El prefijo va en el propio valor guardado, así que subir las
  * iteraciones más adelante no deja hashes viejos sin verificar: se leen las

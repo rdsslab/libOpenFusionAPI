@@ -76,6 +76,12 @@ async function ensureServer() {
       PORT: new URL(BASE_URL).port || "3000",
       BUILD_DB: process.env.BUILD_DB || "true",
       AUTH_MAX_FAILURES: process.env.AUTH_MAX_FAILURES || "1000",
+      // El seed de usuarios ya no lleva contraseñas literales (issue #9): las
+      // suites necesitan credenciales conocidas, así que se las da el entorno.
+      // OFAPI_ENFORCE_CHANGE_PASSWORD=false evita el paso extra del cambio
+      // obligatorio, que aquí solo estorba.
+      OFAPI_ADMIN_PASSWORD: process.env.OFAPI_ADMIN_PASSWORD || "Adm1n@0penFusion!",
+      OFAPI_ENFORCE_CHANGE_PASSWORD: process.env.OFAPI_ENFORCE_CHANGE_PASSWORD || "false",
     },
   });
 

@@ -43,6 +43,12 @@ async function runAllTests() {
       PORT: "3000",
       BUILD_DB: "true",
       AUTH_MAX_FAILURES: process.env.AUTH_MAX_FAILURES || "1000",
+      // El seed de usuarios ya no lleva contraseñas literales (issue #9): las
+      // suites necesitan credenciales conocidas, así que se las da el entorno.
+      // OFAPI_ENFORCE_CHANGE_PASSWORD=false evita el paso extra del cambio
+      // obligatorio, que aquí solo estorba.
+      OFAPI_ADMIN_PASSWORD: process.env.OFAPI_ADMIN_PASSWORD || "Adm1n@0penFusion!",
+      OFAPI_ENFORCE_CHANGE_PASSWORD: process.env.OFAPI_ENFORCE_CHANGE_PASSWORD || "false",
     }
   });
 
@@ -458,6 +464,23 @@ async function runAllTests() {
         label: "password_hash_test.js",
         command: "node",
         args: ["password_hash_test.js"],
+      },
+      {
+        // Puro: la política de cambio de contraseña obligatoria. El flag que
+        // siembra `defaultUser` era decorativo (ningún punto del runtime lo
+        // miraba), así que una cuenta sembrada con clave aleatoria podía
+        // recorrer toda la API sin haberla rotado.
+        label: "change_password_policy_test.js",
+        command: "node",
+        args: ["change_password_policy_test.js"],
+      },
+      {
+        // Puro: las contraseñas sembradas. Iban LITERALES en el código
+        // (`admin/Adm1n@0penFusion!`, `apiuser/apiuser`), así que un despliegue
+        // recién instalado quedaba accesible con credenciales del repositorio.
+        label: "seed_password_test.js",
+        command: "node",
+        args: ["seed_password_test.js"],
       },
       {
         // Puro: la fila que sale de `EndpointLogger.getDataLog` ya no lleva

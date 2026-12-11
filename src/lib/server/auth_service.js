@@ -4,6 +4,22 @@ import { hasPermission, actionFromMethod } from "./permissions.js";
 import { resolveResource } from "./resourceMapper.js";
 import { ApiClient, ApiKey } from "../db/models.js";
 import { isApiKeyTokenUsable } from "./runtime/apiKeyPolicy.js";
+import { isChangePasswordPending, isChangePasswordEnforced } from "./auth.js";
+
+/**
+ * Recursos que una sesión con cambio de contraseña obligatorio SÍ puede usar.
+ *
+ * Todo lo demás se deniega mientras el flag siga puesto: el objetivo es que una
+ * cuenta sembrada con clave aleatoria (o marcada por un reset) no recorra la API
+ * antes de rotarla. Sin esto, `change_password` era decorativo.
+ */
+const PASSWORD_CHANGE_ALLOWED_RESOURCES = new Set([
+  "/user/changepassword",
+  "/system/logout/0.01",
+  "/user/forgotpassword",
+  "/user/resetpassword/confirm",
+  "/user/recovery/options",
+]);
 
 export class AuthService {
   /**
@@ -50,6 +66,16 @@ export class AuthService {
         if (!fresh) return false;
         if (fresh.enabled === false) return false;
         user = fresh;
+
+        // Cambio de contraseña obligatorio: la sesión queda restringida a los
+        // endpoints de autoservicio. Se comprueba con la fila re-leída de la BD
+        // (no con el claim), así que en cuanto se rota la clave el acceso vuelve
+        // sin esperar a que caduque el token.
+        if (isChangePasswordEnforced() && isChangePasswordPending(user.change_password)) {
+          if (!PASSWORD_CHANGE_ALLOWED_RESOURCES.has(handler.params.resource)) {
+            return false;
+          }
+        }
       }
 
       const userCtrl = user.ctrl || {};
