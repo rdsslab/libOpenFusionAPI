@@ -85,6 +85,7 @@ For AI workflows, the speed gain is even more pronounced:
 - [Creating Endpoints](./src/docs/endpoint/README.md)
 - [Handler Reference](./src/docs/handlers/README.md)
 - [Auth & Users (login, password recovery, admin reset)](./src/docs/auth/USER_RECOVERY.md)
+- [Seeded accounts & instance provisioning (first password, `OFAPI_*` variables, selling instances)](./src/docs/auth/SEED_AND_PROVISIONING.md)
 - [AppVars encryption (proposed, not implemented)](./.github/ISSUE_TEMPLATE/appvars_encryption_feature_request.md)
 - [Internal flow diagrams (Mermaid, human reference)](./src/docs/flows/README.md)
 - [Documentation System Architecture](./src/docs/DOCUMENTATION_SYSTEM_REPORT.md)
@@ -96,6 +97,7 @@ Important operational note:
 - Some bundled applications such as `demo` are restored from repository defaults on server startup. If you customize a seeded endpoint and need the change to survive restarts, update the corresponding default app definition in `src/lib/db/default/` as well. See [🌱 The Seed And Your Data](#-the-seed-and-your-data) for exactly what a boot does to a database that already has data in it.
 - Messaging bots are not endpoints: they are stored in the dedicated `ofapi_bot` table and each enabled bot runs in its own worker thread. Manage them with the bot tools (`list_bots`, `upsert_bot`, `enable_disable_bot`, `delete_bot`) and confirm startup in the logs (`method = BOT`, `idendpoint = idbot`), not in the tool response. See `src/docs/bots/`.
 - Password recovery and user self-service are built in: authenticated users can change their own password (`/user/changepassword`), administrators can reset a user without the current password (`/user/resetpassword`), and forgot-password users receive a single-use 6-digit OTP by email and/or Telegram through the seeded **Recovery Password Bot**. See `src/docs/auth/USER_RECOVERY.md`.
+- The boot seeds the default accounts (users and the `apiuser` API client) but **never rewrites the password of an existing row**, and seeded passwords are not published anywhere: they come from `OFAPI_ADMIN_PASSWORD` or are generated and printed once at boot, with the change enforced on first login. Which accounts are seeded and how to provision an instance for a customer: `src/docs/auth/SEED_AND_PROVISIONING.md`.
 
 ## 🧑‍💻 Ideal For
 
@@ -154,24 +156,46 @@ npm start
 Open `http://localhost:3000`. The root serves the landing page; the API lives under
 `/api/{app}/{resource}/{environment}` and the MCP server under `/api/system/mcp/server/{env}`.
 
-### 4. First login (default credentials)
+### 4. First login (pick your password first)
 
-The database is seeded with these users (each requires a password change at first login):
+Seeded passwords are **not** published anywhere: with the old public defaults, anyone who
+read the repository could walk into a freshly installed server. You now choose the password
+yourself, or let the server generate one for you. Full reference:
+[Seeded Accounts & Instance Provisioning](./src/docs/auth/SEED_AND_PROVISIONING.md).
 
-| User | Password | Role |
-|---|---|---|
-| `superopenfusionapi` | `Sup3r@0penFusion!` | System admin |
-| `admin` | `Adm1n@0penFusion!` | System admin |
-| `demo` | `D3m0@0penFusion!` | Read-only (dev) |
-| `client_api` | `Cl13nt@0penFusion!` | API client |
+**Recommended — set it in `.env` before the first boot:**
 
-**Change these passwords immediately** — see [Auth & users (login / recovery / admin reset)](./src/docs/auth/USER_RECOVERY.md).
+```bash
+OFAPI_ADMIN_PASSWORD=your-own-password-here
+```
+
+With that, the boot seeds `admin`, `superopenfusionapi`, `client_api`, `demo` and the
+`apiuser` API client, all with that password and **no** forced change.
+
+**Alternative — let the server generate it.** Without `OFAPI_ADMIN_PASSWORD` the seed prints
+each generated password **once**, on the boot that creates the account:
+
+```
+[security] Seed: usuario 'admin' creado con contraseña aleatoria (se muestra UNA sola vez): rp_… — cámbiala desde POST /user/changepassword.
+```
+
+Catch that line from the terminal (or from `server.log` / the journal / the container logs):
+it is the only copy. Those accounts are created with `change_password` set, so the session is
+restricted to `/user/changepassword`, `/system/logout/0.01` and password recovery until you
+rotate it — that is what the `401` you get on every other endpoint means. Lost it? Use the
+OTP recovery (`POST /user/forgotpassword`) or see §6 of the linked guide.
+
+**Provisioning instances for someone else** (the customer must never need server access):
+`OFAPI_ADMIN_USER`, `OFAPI_ADMIN_EMAIL`, `OFAPI_ADMIN_PASSWORD`,
+`OFAPI_SEED_ACCOUNTS=admin` and `OFAPI_FORCE_PASSWORD_CHANGE=true` — one named account, with
+a password your provisioner generated and the customer must rotate on first login. The
+step-by-step recipe is §4 of the guide.
 
 Login uses **Basic Auth** (`-u user:password`, not a JSON body) and returns a JWT bearer token:
 
 ```bash
 curl -X POST http://localhost:3000/api/system/system/login/prd \
-  -u "superopenfusionapi:Sup3r@0penFusion!"
+  -u "admin:your-own-password-here"
 ```
 
 Sanity check with a public endpoint:
@@ -218,6 +242,16 @@ their code, their `enabled` flag, their `mcp` block, and the app vars, interval 
 users of any app. That includes endpoints you add to `system` or `demo` — only the ones the
 backup lists get replaced.
 
+### Default users and API clients
+
+The seed **only creates an account that does not exist**: it never rewrites the password of
+an existing user or `apiuser` row (the single exception is a row whose password column is
+*empty*, and only with `OFAPI_ALLOW_EMPTY_PASSWORD_RESTORE=true`). That means a password you
+set through the API survives every restart, and the variables of §4 —`OFAPI_ADMIN_PASSWORD`,
+`OFAPI_ADMIN_USER`, `OFAPI_ADMIN_EMAIL`, `OFAPI_SEED_ACCOUNTS`— only matter on the boot that
+*creates* the row. Details, including the flows for "I lost the password" and for
+provisioning an instance for a customer: [Seeded Accounts & Instance Provisioning](./src/docs/auth/SEED_AND_PROVISIONING.md).
+
 ### The one case where the seed reaches something of yours
 
 `mcp.name` has to be unique within one `(app, environment)`. If one of your endpoints holds
@@ -258,14 +292,14 @@ by hand puts the database out of step with it. Change the model instead.
 
 ## ⚙️ Environment Variables
 
-Copy [.env.example](.env.example) to `.env` and adjust the values for your setup. Below is what each variable controls:
+Copy [env.example](env.example) to `.env` and adjust the values for your setup. Below is what each variable controls:
 
 | Variable | Description | Default | Required |
 |---|---|---|---|
 | `PORT` | HTTP server listen port | `3000` | No |
 | `HOST` | Bind host for the server (`0.0.0.0` to expose beyond localhost) | `localhost` | No |
 | `NODE_ENV` | Standard Node environment flag | — | No |
-| `JWT_KEY` | Secret key used to sign/verify JWTs. **Use a random secret** (`openssl rand -hex 32`) — the placeholder in `.env.example` is public and must never be deployed | **none — required in all environments** | **Yes** — if unset the server boots in *degraded* mode: logs the error, the root `/` shows which variables are missing and every `/api/*` responds `503` |
+| `JWT_KEY` | Secret key used to sign/verify JWTs. **Use a random secret** (`openssl rand -hex 32`) — the placeholder in `.env.example` is public and must never be deployed. It protects session tokens and app signing keys; **passwords are not derived from it** (they are PBKDF2 + salt, see [Seeded Accounts](./src/docs/auth/SEED_AND_PROVISIONING.md#7-how-passwords-are-stored)) | **none — required in all environments** | **Yes** — if unset the server boots in *degraded* mode: logs the error, the root `/` shows which variables are missing and every `/api/*` responds `503` |
 | `PATH_APP_FUNCTIONS` | Filesystem path where custom app function files live | — | Yes, for function loading |
 | `MAX_FILE_SIZE_UPLOAD` | Max multipart upload size, in MB | `100` | No |
 | `DATABASE_URL` | Primary Sequelize database connection string | falls back to `DATABASE_URI_API`, then a local sqlite file in the OS temp dir (`/tmp/ofapi.sqlite`, lost on reboot) | No |
@@ -273,6 +307,15 @@ Copy [.env.example](.env.example) to `.env` and adjust the values for your setup
 | `USE_HEROKU_POSTGRESQL` | Enables Heroku-style Postgres SSL options | disabled | No |
 | `TABLE_NAME_PREFIX_API` | Prefix applied to all database table names | none | No |
 | `BUILD_DB` | Create/alter the tables and seed defaults on boot. **Set `true` on the first boot** of an empty database: without it the server starts but every `/api/*` responds 500 (`no such table`) | disabled | **Yes, on first boot** |
+| `OFAPI_DISABLE_DEFAULT_USERS` | Do not create or repair any default account (users and the `apiuser` API client). A fresh database then has **no account to log in with** | `false` | No |
+| `OFAPI_ADMIN_PASSWORD` | Password used for every account created by the default-users seed (dev/CI **and automated provisioning**). Unset ⇒ the seed generates one per account and prints it **once** at boot | — | No |
+| `OFAPI_ADMIN_USER` | Username of the seeded admin account, instead of `admin` | `admin` | No |
+| `OFAPI_ADMIN_EMAIL` | Email of the seeded admin account; the OTP recovery and the startup notices need a real recipient | `admin@example.com` | No |
+| `OFAPI_SEED_ACCOUNTS` | `all` seeds the classic accounts; `admin` seeds **only** the admin (no `client_api` —full access—, no `demo`, no `apiuser`) | `all` | No |
+| `OFAPI_FORCE_PASSWORD_CHANGE` | Force the password change on first login even when the password came from `OFAPI_ADMIN_PASSWORD` | `false` | No |
+| `OFAPI_ENFORCE_CHANGE_PASSWORD` | While a user still has the change pending, restrict the session to the self-service endpoints | `true` | No |
+| `OFAPI_ALLOW_EMPTY_PASSWORD_RESTORE` | Restore the seed password when a seeded row exists with an **empty** password column. Off: without a password the account cannot log in and the door in is the OTP flow | `false` | No |
+| `AUTH_LEGACY_KEYS` | Old `JWT_KEY` values accepted as a password-hash fallback during a rolling migration; the row is re-hashed on first successful login | — | No |
 | `OFAPI_SQL_POOL_VALIDATE_IDLE_MS` | Idle-time threshold (ms) before validating a pooled SQL connection | `30000` | No |
 | `OFAPI_SQL_POOL_FORCE_VALIDATE_ALWAYS` | Force SQL pool connection validation on every use | disabled | No |
 | `OFAPI_SQL_POOL_MAX_CONNECTIONS` | Distinct SQL connection configs cached per process. When the limit is reached the least recently requested one is closed, which can abort an in-flight query. Raise it when the log shows "Pool at capacity" | `50` (hard cap `500`) | No |

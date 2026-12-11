@@ -84,7 +84,25 @@ test harness, not a finding against the server code.
 - `Referrer-Policy: no-referrer`
 - `Permissions-Policy: geolocation=(), microphone=(), camera=()`
 
-### 3.5 Password-recovery hardening (OTP)
+### 3.5 Credential storage and seeded accounts
+
+- Passwords are stored as `pbkdf2_sha512$<iterations>$<salt>$<hash>`: PBKDF2-HMAC-SHA512,
+  210 000 iterations and a **16-byte random salt per password**. No shared secret is involved,
+  so leaking `JWT_KEY` does not expose any password, and two accounts with the same password
+  do not share a hash. Validated by `password_hash_test.js`.
+- The previous fallback that accepted a password **stored in cleartext** was removed: such a
+  row no longer authenticates, and those accounts must go through OTP recovery. Rows still in
+  the old HMAC-SHA256 format are accepted and re-hashed on the first successful login
+  (`AUTH_LEGACY_KEYS` covers a rolling migration from another `JWT_KEY`).
+- Seeded accounts (`admin`, `superopenfusionapi`, `client_api`, `demo`, the `apiuser` API
+  client) carry **no published password**: it comes from `OFAPI_ADMIN_PASSWORD` or is random
+  and printed once at boot. The seed never overwrites the password of an existing row.
+- `change_password` is **enforced server-side**: while it is pending, the session can only
+  reach the self-service endpoints, decided from the database row on each request.
+  Validated by `change_password_policy_test.js` and `seed_accounts_test.js`.
+- Reference: [../auth/SEED_AND_PROVISIONING.md](../auth/SEED_AND_PROVISIONING.md).
+
+### 3.6 Password-recovery hardening (OTP)
 
 - `/user/forgotpassword` **never** reveals whether an account exists or a code was
   sent: it always returns `200` with a generic message (anti account-enumeration,

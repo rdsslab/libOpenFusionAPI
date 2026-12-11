@@ -171,6 +171,14 @@ reading each one:
   the other 2 are the unregistered ones below) and exports `TEST_BASE_URL`. All three values
   are overridable — `OFAPI_BASE_URL`, `OFAPI_TEST_USER`, `OFAPI_TEST_PASS` — which is how you
   point a suite at a different instance without editing it.
+  **That pair is not a default of the server anymore**: since the security audit the seed does
+  not ship published passwords, so the four suites that spawn their own server (`index.js`,
+  `owasp_top10.js`, `cache_validation.js`, `ws_cache_events.js`) pass
+  `OFAPI_ADMIN_PASSWORD` and `OFAPI_ENFORCE_CHANGE_PASSWORD=false` to it, and this file keeps
+  working because of that. Run a suite against a server that was booted **without** those two
+  variables and it will 401: use the password the boot printed, or set
+  `OFAPI_TEST_USER`/`OFAPI_TEST_PASS`. Full reference:
+  [../../src/docs/auth/SEED_AND_PROVISIONING.md](../../src/docs/auth/SEED_AND_PROVISIONING.md).
 - **base URL: one convention, and one exception** — of the fourteen files here that name a
   server, **thirteen read `OFAPI_BASE_URL`**, through `TEST_BASE_URL` from
   `test_credentials.js`. It took three commits to get there, because it was three conventions
