@@ -36,8 +36,11 @@
  * listing_projection_test.js.
  *
  *   M13 `list_api_keys` devuelve el token de cada clave en claro y no lo decía.
- *   B7   `get_app_list_filters` devuelve `jwt_key` y todos los valores de AppVar, sin aviso,
- *        siendo la única tool de descubrimiento que reparte claves de firma.
+ *   B7   `get_app_list_filters` devolvía la fila entera de aplicación (`jwt_key` incluida)
+ *        y todos los valores de AppVar, sin avisar que entregaba la clave de firma de la
+ *        app. Ya no las entrega: la redacción se hace en el borde de los endpoints
+ *        (`appSecrets.js`), así que el test comprueba el código y las descripciones, que
+ *        solo pueden nombrar la columna para decir que no sale.
  *   M8   La política de contraseñas se exige al crear y no al actualizar.
  *   B10  `execute_endpoint_test` nombraba HEAD como método seguro, pero HEAD no está en su
  *        enum; y callaba QUERY, que sí lo está y sí lo es.
@@ -438,9 +441,37 @@ test("M13: la advertencia del token de list_api_keys es cierta", () => {
   );
 });
 
-/* B7 — findAll sin attributes: sale la fila entera, jwt_key incluido. */
+/* B7 — las respuestas de aplicación ya no reparten la `jwt_key`.
+ *
+ * El hallazgo original eran dos cosas distintas: una tool de descubrimiento devolvía la
+ * fila entera (con `jwt_key`, sin avisarlo) y otra devolvía lo mismo pero avisando.
+ * Se cerró por el lado del CÓDIGO, que es el que manda: la capa de base de datos sigue
+ * devolviendo la fila completa (sus consumidores internos la necesitan) y la redacción se
+ * hace en el borde de los endpoints, así que ahora el contrato es el inverso —ninguna
+ * respuesta de aplicación entrega la clave de firma— y este test lo fija.
+ */
 
-test("B7: get_app_list_filters reparte jwt_key, y lo avisa", () => {
+test("B7: get_app_list_filters redacta la fila en el borde", () => {
+  const fn = fnBody(
+    readSrc("src/lib/server/functions/system/prd/app/index.js"),
+    "export async function fnGetApplicationsTreeByFilters",
+  );
+  assert.match(
+    fn,
+    /redactAppSecrets\(\s*apps\s*\)/,
+    "la respuesta pasa por la redacción antes de salir",
+  );
+  assert.match(
+    fn,
+    /r\.data\s*=\s*redactAppSecrets/,
+    "y se asigna al data, no a una variable que se descarta",
+  );
+});
+
+test("B7: la capa de datos sigue devolviendo la fila completa", () => {
+  // El corte está arriba, no aquí: `getApplicationsTreeByFilters` no filtra columnas
+  // porque sus consumidores internos (validación de tokens, restores) las necesitan.
+  // Si alguien "lo arregla" añadiendo `attributes:` aquí, revienta esos consumidores.
   const fn = fnBody(readSrc("src/lib/db/app.js"), "export async function getApplicationsTreeByFilters");
   assert.ok(
     !/attributes\s*:/.test(fn),
@@ -451,19 +482,33 @@ test("B7: get_app_list_filters reparte jwt_key, y lo avisa", () => {
     /include:\s*\[[\s\S]*model:\s*AppVars/,
     "y además expande los AppVars, que guardan credenciales de conexión",
   );
+});
+
+test("B7: ninguna tool de aplicación promete claves de firma", () => {
+  // Se admite NOMBRAR la columna, pero solo para decir que no sale. La clave la
+  // genera el servidor por instalación (src/lib/db/appJwtKey.js): anunciarla como
+  // parte de la respuesta sería otra vez el hallazgo, solo que documentado.
+  const NOT_DELIVERED =
+    /`jwt_key`[^.]*NOT returned|without the signing key|never returned|not returned/i;
 
   const m = tool("get_app_list_filters").mcp;
-  assert.match(m.description, /SENSITIVE/, "la descripción debe avisar");
-  assert.match(m.description, /jwt_key/, "y nombrar la columna concreta, no decir 'secretos'");
-  assert.match(m.side_effects, /jwt_key/);
-
-  // La comparación que da sentido al aviso: apps_list sí lo dice. Si algún día esta tool deja
-  // de repartir claves y la otra sigue avisando, este test no lo ve; la aserción de arriba sí.
-  assert.match(
-    tool("apps_list").mcp.description,
-    /jwt_key/,
-    "apps_list ya avisaba de esto: get_app_list_filters era la excepción silenciosa",
+  assert.match(m.description, /SENSITIVE/, "los AppVars expandidos siguen siendo sensibles");
+  assert.match(m.description, /AppVar/);
+  assert.match(m.description, NOT_DELIVERED, "debe decir que la clave no sale");
+  assert.ok(
+    !/jwt_key/.test(m.side_effects) || NOT_DELIVERED.test(m.side_effects),
+    "side_effects no puede prometer la clave de firma",
   );
+  assert.match(m.side_effects, /AppVar values/);
+
+  // Las tools que antes la repartían o la anunciaban, ahora declaran lo contrario.
+  for (const name of ["apps_list", "app_data"]) {
+    const t = tool(name)?.mcp?.description || "";
+    assert.ok(
+      !/jwt_key/.test(t) || NOT_DELIVERED.test(t),
+      `${name} no puede prometer la clave de firma`,
+    );
+  }
 });
 
 /* M8 — la política se exige al crear y no al actualizar. */
