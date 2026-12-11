@@ -4343,10 +4343,10 @@ export const system_app = {
         "enabled": true,
         "name": "get_app_list_filters",
         "title": "List Apps with Nested Endpoints and Variables by Filters",
-        "description": "READ ONLY: This tool does not modify persistent data.\nUsage: Safe for diagnostics, discovery, and analysis workflows.\nReturns a LIST of applications — filtering by `idapp` or `app` narrows it to one, but the response is always an array — each one with its AppVars expanded (values included) and with the endpoints that match the endpoint-level filters (environment, method, handler, resource, enabled). All filters combine as AND conditions.\nThis is the HEAVIEST tool of the discovery family: it expands variables and endpoints for every matching application. Use it only when you genuinely need application data AND endpoint data in a single call. Otherwise prefer 'apps_catalog' (applications only), 'app_endpoints_catalog' (endpoints of one application) or 'search_endpoints' (keyword search).\nSENSITIVE: each application comes back as a whole row, which includes `jwt_key` — the signing key of that app's tokens — and every AppVar value expanded, and AppVars routinely hold connection strings and other secrets. This is the one discovery tool that hands out signing keys, so keep the response in memory, do not log it, and prefer the narrower tools above whenever they answer the question.",
+        "description": "READ ONLY: This tool does not modify persistent data.\nUsage: Safe for diagnostics, discovery, and analysis workflows.\nReturns a LIST of applications — filtering by `idapp` or `app` narrows it to one, but the response is always an array — each one with its AppVars expanded (values included) and with the endpoints that match the endpoint-level filters (environment, method, handler, resource, enabled). All filters combine as AND conditions.\nThis is the HEAVIEST tool of the discovery family: it expands variables and endpoints for every matching application. Use it only when you genuinely need application data AND endpoint data in a single call. Otherwise prefer 'apps_catalog' (applications only), 'app_endpoints_catalog' (endpoints of one application) or 'search_endpoints' (keyword search).\nSENSITIVE: each AppVar value is expanded, and AppVars routinely hold connection strings and other secrets, so keep the response in memory and do not log it. The application signing key (`jwt_key`) is NOT returned by any application tool.",
         "operation_mode": "read",
         "requires_explicit_confirmation": false,
-        "side_effects": "No persistent write side effects expected. The read discloses the `jwt_key` of every matched application plus all of its AppVar values.",
+        "side_effects": "No persistent write side effects expected. The read discloses AppVar values, which routinely hold connection strings and other secrets.",
         "safe_alternative": "N/A",
         "exampleRequest": {
           "app": "my_app",
@@ -11218,8 +11218,8 @@ export const system_app = {
           }
         },
         "last_response": {
-          "data": "[\n  {\n    \"vars\": {},\n    \"params\": {\n      \"users\": []\n    },\n    \"idapp\": \"cfcd2084-95d5-65ef-66e7-dff9f98764da\",\n    \"app\": \"system\",\n    \"rowkey\": 493,\n    \"iduser\": null,\n    \"enabled\": true,\n    \"description\": \"App System\",\n    \"jwt_key\": \"a6c042e9-5516-484f-a502-051fa8906331\",\n    \"createdAt\": \"2025-11-21T22:04:52.650Z\",\n    \"updatedAt\": \"2025-11-22T00:11:41.979Z\"\n  },\n  {\n    \"vars\": {},\n    \"params\": {},\n    \"idapp\": \"c4ca4238-a0b9-2382-0dcc-509a6f75849b\",\n    \"app\": \"demo\",\n    \"rowkey\": 194,\n    \"iduser\": null,\n    \"enabled\": true,\n    \"description\": \"App DEMO\",\n    \"jwt_key\": \"f30ce432-7b32-4267-8af3-3dfd7c0f7ed6\",\n    \"createdAt\": \"2024-01-30T03:33:10.835Z\",\n    \"updatedAt\": \"2025-11-22T05:07:07.329Z\"\n  },\n  {\n    \"vars\": {},\n    \"params\": {\n      \"users\": []\n    },\n    \"idapp\": \"e86e84f1-336f-4f2a-ab37-ffed7876e71f\",\n    \"app\": \"app_agent_mcp_20260328_a\",\n    \"rowkey\": 312,\n    \"iduser\": null,\n    \"enabled\": true,\n    \"description\": \"Prueba contrato MCP app_create_update\"",
-          "sizeKBResponse": "1.89"
+          "data": "",
+          "sizeKBResponse": "-1"
         }
       },
       "idendpoint": "55bdde78-051e-4844-a4b2-089f122f616e",
@@ -11260,7 +11260,7 @@ export const system_app = {
         "enabled": true,
         "name": "app_data",
         "title": "Get Application data",
-        "description": "READ ONLY: This tool does not modify persistent data.\nUsage: Safe for diagnostics, discovery, and analysis workflows.\nReturns the raw Application row for the provided `idapp`: all columns, including the signing key `jwt_key` and the `vars` / `params` blobs, so treat the response as sensitive. It does not include endpoints or expanded AppVars — use 'app_endpoints_catalog' and 'app_vars_catalog' for those.\nIf you only need the name, description or enabled state, 'apps_catalog' returns the same applications without the sensitive columns.",
+        "description": "READ ONLY: This tool does not modify persistent data.\nUsage: Safe for diagnostics, discovery, and analysis workflows.\nReturns the raw Application row for the provided `idapp`: inventory columns only. The signing key (`jwt_key`) and the legacy `vars` / `params` blobs are never returned, so there is nothing sensitive to log here. It does not include endpoints or expanded AppVars — use 'app_endpoints_catalog' and 'app_vars_catalog' for those.\nIf you only need the name, description or enabled state, 'apps_catalog' returns the same applications.",
         "operation_mode": "read",
         "requires_explicit_confirmation": false,
         "side_effects": "No persistent write side effects expected.",
@@ -13080,7 +13080,7 @@ export const system_app = {
         "enabled": true,
         "name": "apps_list",
         "title": "List Apps",
-        "description": "READ ONLY: This tool does not modify persistent data.\nUsage: Safe for diagnostics, discovery, and analysis workflows.\nReturns every registered application as a full database row: all columns, including `jwt_key`, `vars` and `params`. It does NOT return endpoints and it does NOT expand application variables — for endpoints use 'app_endpoints_catalog', and for variables use 'app_vars_catalog'.\nPrefer 'apps_catalog' for discovery: it returns the same applications with only the six useful columns and supports filtering and paging. Use this tool when you specifically need the raw columns, and narrow the payload with the optional `attributes` array.\nBe aware the response includes each application's signing key (`jwt_key`), so treat it as sensitive and request `attributes` when you do not need it.",
+        "description": "READ ONLY: This tool does not modify persistent data.\nUsage: Safe for diagnostics, discovery, and analysis workflows.\nReturns every registered application as a database row: all inventory columns, without the signing key (`jwt_key`) or the legacy `vars` / `params` blobs. It does NOT return endpoints and it does NOT expand application variables — for endpoints use 'app_endpoints_catalog', and for variables use 'app_vars_catalog'.\nPrefer 'apps_catalog' for discovery: it returns the same applications with only the six useful columns and supports filtering and paging. Use this tool when you specifically need the raw columns, and narrow the payload with the optional `attributes` array.",
         "operation_mode": "read",
         "requires_explicit_confirmation": false,
         "side_effects": "No persistent write side effects expected.",

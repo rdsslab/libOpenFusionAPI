@@ -52,7 +52,22 @@ export async function fnUpsertApiKey(params) {
       }
     }
 
-    ak.enabled = true;
+    // `enabled` explícito del caller (crear una key ya deshabilitada, o
+    // deshabilitar/revocar una existente). Antes se forzaba siempre a `true`, así
+    // que no había forma de revocar una key por la API: el token seguía valiendo
+    // hasta su `endAt` aunque el operador quisiera darla de baja.
+    const requestedEnabled = ak.enabled;
+    if (
+      requestedEnabled === false ||
+      requestedEnabled === "false" ||
+      requestedEnabled === 0 ||
+      requestedEnabled === "0"
+    ) {
+      ak.enabled = false;
+    } else {
+      ak.enabled = true;
+    }
+
     ak.startAt = new Date(ak.startAt || new Date());
     ak.endAt = new Date(ak.endAt || new Date(ak.startAt.getTime() + 30 * 24 * 60 * 60 * 1000)); // 1 month
 

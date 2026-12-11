@@ -433,6 +433,23 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la política de tokens de API key. `check_auth_Bearer` concedia
+        // acceso comparando solo `apikey.idapp == idapp`, asi que un token con
+        // un idclient inexistente entraba y deshabilitar la key no la invalidaba.
+        // La decision vive now en runtime/apiKeyPolicy.js y este test la fija.
+        label: "api_key_policy_test.js",
+        command: "node",
+        args: ["api_key_policy_test.js"],
+      },
+      {
+        // Puro: las respuestas de aplicacion ya no entregan `jwt_key`, `vars` ni
+        // `params`. La clave firma los tokens de API key de la app, asi que
+        // leerla equivale a poder entrar como la app.
+        label: "app_response_redaction_test.js",
+        command: "node",
+        args: ["app_response_redaction_test.js"],
+      },
+      {
         label: "rate_limit_policy_test.js",
         command: "node",
         args: ["rate_limit_policy_test.js"],

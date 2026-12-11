@@ -13,6 +13,7 @@ import {
   getApplicationsTreeByFilters,
 } from "../../../../../db/app.js";
 import { generateDocumentation } from "../../../../doc_generator.js";
+import { redactAppSecrets, redactAppSigningKey } from "./appSecrets.js";
 import { version } from "../../../../getVersion.js";
 import {
   recordAudit,
@@ -25,7 +26,7 @@ export async function fnGetApplicationsTreeByFilters(params) {
   try {
     const apps = await getApplicationsTreeByFilters(params.request.body);
 
-    r.data = apps;
+    r.data = redactAppSecrets(apps);
     r.code = 200;
   } catch (error) {
     r.data = error;
@@ -40,7 +41,10 @@ export async function fnGetApps(params) {
     const attributes = params.request.query?.attributes || params.request.body?.attributes;
     const apps = await getAllApps(attributes);
 
-    r.data = apps;
+    // `jwt_key`, `vars` y `params` son secretos por instalación: el listado es
+    // de inventario y no debe entregarlos. Las AppVars reales viven en la tabla
+    // de AppVars y se publican por sus propios endpoints.
+    r.data = redactAppSecrets(apps);
     r.code = 200;
   } catch (error) {
     r.data = error;
@@ -70,7 +74,8 @@ export async function fnGetAppById(params) {
         ? false
         : true;
 
-    r.data = await getAppFullById(params?.request?.query?.idapp, raw);
+    // `raw=true` devuelve filas crudas, no una excepción para filtrar secretos.
+    r.data = redactAppSecrets(await getAppFullById(params?.request?.query?.idapp, raw));
     r.code = 200;
   } catch (error) {
     console.log(error);
@@ -88,7 +93,7 @@ export async function fnAppGetById(params) {
       !params.request.query.raw || params.request.query.raw == "false"
         ? false
         : true;
-    r.data = await getAppById(params.request.query.idapp, raw);
+    r.data = redactAppSecrets(await getAppById(params.request.query.idapp, raw));
     r.code = 200;
   } catch (error) {
     console.log(error);
@@ -214,7 +219,9 @@ export async function fnRestoreAppFromBackup(params) {
 export async function fnGetAppBackupById(params) {
   let r = { code: 200, data: undefined };
   try {
-    r.data = await getAppBackupById(params.request.query.idapp);
+    // El backup conserva todo salvo la `jwt_key`: es un secreto por instalación
+    // y `restoreAppFromBackup` genera/rota la suya al restaurar.
+    r.data = redactAppSigningKey(await getAppBackupById(params.request.query.idapp));
     r.code = 200;
   } catch (error) {
     console.log(error);
@@ -228,7 +235,7 @@ export async function fnGetAppBackupById(params) {
 export async function fnGetAllAppsBackup(params) {
   let r = { code: 200, data: undefined };
   try {
-    r.data = await getAllAppsBackup();
+    r.data = redactAppSigningKey(await getAllAppsBackup());
     r.code = 200;
   } catch (error) {
     console.log(error);

@@ -2,6 +2,8 @@ import { login, getUserById } from "../db/user.js";
 import { getUserPasswordTokenFromRequest } from "./auth.js";
 import { hasPermission, actionFromMethod } from "./permissions.js";
 import { resolveResource } from "./resourceMapper.js";
+import { ApiClient, ApiKey } from "../db/models.js";
+import { isApiKeyTokenUsable } from "./runtime/apiKeyPolicy.js";
 
 export class AuthService {
   /**
@@ -15,14 +17,26 @@ export class AuthService {
    *   5. ctrl.env[environment][resource][action]
    *   6. deny (fail-closed)
    *
-   * An ApiKey token is granted when its idapp matches the endpoint's idapp.
+   * An ApiKey token is granted when it identifies a real client AND a real,
+   * enabled key of that client for this app, still inside their validity window.
+   * Comparing only `apikey.idapp == idapp` is not enough: the token carries a
+   * caller-chosen `idclient`, so a leaked signing key would allow forging one
+   * for a client that does not exist.
    */
   static async check_auth_Bearer(handler, data_aut) {
     let check = false;
 
     // ── ApiKey path ──
-    if (data_aut?.Bearer?.data?.apikey?.idapp == handler.params.idapp) {
-      check = true;
+    if (data_aut?.Bearer?.data?.apikey?.idapp) {
+      check = await AuthService.checkApiKeyToken(
+        handler,
+        data_aut.Bearer.data.apikey
+      );
+      // Fail-closed: un token de API key que no valida no cae al camino de
+      // usuario admin (no lleva claim `admin`), así que se corta aquí.
+      if (!check) {
+        return false;
+      }
     } else if (data_aut?.Bearer?.data?.admin && handler.params) {
       const tokenUser = data_aut.Bearer.data.admin;
 
@@ -114,6 +128,50 @@ export class AuthService {
     }
 
     return check;
+  }
+
+  /**
+   * Valida un token de API key contra la base de datos y aplica la política pura
+   * de `runtime/apiKeyPolicy.js`.
+   *
+   * El JWT solo demuestra que alguien con la `jwt_key` de la app firmó
+   * `{apikey:{idapp, idclient}}`; no demuestra que ese cliente exista ni que su
+   * key siga vigente. Sin estas lecturas el token era irrevocable: deshabilitar
+   * la key no la invalidaba hasta su `endAt`.
+   *
+   * Devuelve `false` ante cualquier duda (fail-closed), incluidos los errores de
+   * base de datos: un fallo de la lectura no puede conceder acceso.
+   */
+  static async checkApiKeyToken(handler, apikey) {
+    try {
+      const idclient = apikey?.idclient ? String(apikey.idclient) : null;
+
+      const client = idclient
+        ? await ApiClient.findOne({
+            where: { idclient },
+            attributes: ["idclient", "status", "startAt", "endAt"],
+          })
+        : null;
+
+      // El token no lleva `idkey`, asi que se acepta si alguna key del par
+      // (idapp, idclient) está habilitada y vigente.
+      const keys = idclient
+        ? await ApiKey.findAll({
+            where: { idapp: String(apikey.idapp), idclient },
+            attributes: ["idkey", "enabled", "startAt", "endAt"],
+          })
+        : [];
+
+      return isApiKeyTokenUsable(
+        apikey,
+        handler?.params?.idapp,
+        client ? (client.toJSON ? client.toJSON() : client) : null,
+        (keys || []).map((key) => (key.toJSON ? key.toJSON() : key)),
+      );
+    } catch (error) {
+      console.error("AuthService.checkApiKeyToken:", error);
+      return false;
+    }
   }
 
   /**
