@@ -15,35 +15,9 @@
 
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "../../db/audit.js";
 import { getIPFromRequest } from "../utils.js";
+import { SENSITIVE_KEYS, redactSecrets, REDACTED } from "../redactSecrets.js";
 
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES };
-
-/** Claves cuyo valor se redacta siempre, en cualquier profundidad. */
-const SENSITIVE_KEYS = new Set([
-  "password",
-  "contrasena",
-  "pass",
-  "password_hash",
-  "passwordhash",
-  "token",
-  "refresh_token",
-  "refreshtoken",
-  "access_token",
-  "accesstoken",
-  "secret",
-  "client_secret",
-  "clientsecret",
-  "api_key",
-  "apikey",
-  "apikey_hash",
-  "apikeyhash",
-  "authorization",
-  "auth",
-  "x-api-key",
-  "set-cookie",
-  "private_key",
-  "privatekey",
-]);
 
 /** Profundidad máxima de recorrido del snapshot antes de truncar. */
 const MAX_SANITIZE_DEPTH = 8;
@@ -52,7 +26,7 @@ const MAX_SANITIZE_DEPTH = 8;
  * Redacta secretos de un snapshot antes de persistirlo.
  *
  * Reglas:
- *  - Clave en SENSITIVE_KEYS => "[REDACTED]".
+ *  - Clave en SENSITIVE_KEYS => REDACTED (lista compartida con el logger).
  *  - Objeto con forma de AppVar (`name` string + clave `value`) =>
  *    `value` se redacta (los AppVars pueden contener tokens de terceros).
  *
@@ -78,7 +52,7 @@ export const sanitizeForAudit = (value, depth = 0) => {
       lowerKey === "value" && typeof value.name === "string" && value.name !== "";
 
     if (SENSITIVE_KEYS.has(lowerKey) || looksLikeAppVarValue) {
-      out[key] = "[REDACTED]";
+      out[key] = REDACTED;
     } else if (typeof val === "object" && val !== null) {
       out[key] = sanitizeForAudit(val, depth + 1);
     } else {
