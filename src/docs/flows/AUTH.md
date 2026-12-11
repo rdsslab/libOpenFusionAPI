@@ -27,8 +27,13 @@ flowchart TD
     B2 --> LOGIN
     B3 --> LOGIN
 
-    LOGIN --> Q["User.findOne<br/>username + EncryptPwd(password)<br/>enabled, start/end date window"]
+    LOGIN --> Q["User.findOne by username<br/>passwordMatches(input, stored)<br/>enabled, start/end date window"]
     Q --> U{"User found?"}
+    U -- "yes" --> V{"passwordMatches?"}
+    V -- "no" --> BAD
+    V -- "yes (needs rehash)" --> REH["re-hash con PBKDF2 + sal<br/>(migración perezosa)"]
+    REH --> TOK
+    V -- "yes (formato actual)" --> TOK
     U -- "no" --> BAD["customError(2) →<br/>401 { login: false }"]
     U -- "yes" --> TOK["tokenSeconds = exp_time (default 3600)<br/>GenToken(admin) access token<br/>GenToken(refresh_token, 3600)"]
     TOK --> LAST["update last_login"]

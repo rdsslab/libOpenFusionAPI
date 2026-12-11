@@ -1,5 +1,10 @@
 import { User, ApiClient } from "../../../../../db/models.js";
-import { EncryptPwd, getLegacyPasswordKeys, passwordMatches } from "../../../../../server/auth.js";
+import {
+  EncryptPwd,
+  getLegacyPasswordKeys,
+  passwordMatches,
+  isPasswordHashed,
+} from "../../../../../server/auth.js";
 import {
   recordAudit,
   AUDIT_ACTIONS,
@@ -12,9 +17,17 @@ import { Op } from "sequelize";
 
 const HEX64 = /^[a-f0-9]{64}$/i;
 
+/**
+ * Clasifica el valor almacenado en la columna `password`.
+ *
+ * Distingue tres formatos: el actual (PBKDF2 con sal, `isPasswordHashed`), el
+ * legacy (HMAC-SHA256 sin sal, 64 hex) y el claro. Sin el primer caso el formato
+ * actual se clasificaría como "clear" y la migración lo re-hashearía dos veces.
+ */
 const classifyValue = (value) => {
   const v = typeof value === "string" ? value.trim() : "";
   if (v === "") return "empty";
+  if (isPasswordHashed(v)) return "hashed";
   if (HEX64.test(v)) return "hashed";
   return "clear";
 };
@@ -48,8 +61,8 @@ async function collectStatus() {
       count: getLegacyPasswordKeys().length,
     },
     note: {
-      clear: "Fila almacenada en claro (alta/reset previo al fix de hashing). Se puede re-hashear offline a la JWT_KEY actual.",
-      hashed: "Hash HMAC-SHA256 (64 hex). Se migra a la JWT_KEY actual de forma automatica en el primer login valido (AUTH_LEGACY_KEYS).",
+      clear: "Fila almacenada en claro (alta/reset previo al fix de hashing). Se puede re-hashear offline con PBKDF2 + sal. El login ya NO la acepta como válida.",
+      hashed: "Hash de contraseña. Dos formatos conviven: PBKDF2-HMAC-SHA512 con sal (actual, se escribe al crear/rotar) y HMAC-SHA256 sin sal (legacy, se migra en el primer login válido).",
       empty: "Sin password almacenado: el login queda bloqueado para esa cuenta.",
     },
   };
@@ -211,13 +224,17 @@ export async function fnPasswordMigrationValidate(params) {
         found: true,
         valid,
         format: classifyValue(client.password),
-        verifies_with: valid ? (needsRehash ? "legacy_or_clear" : "current_key") : null,
+        verifies_with: valid
+          ? isPasswordHashed(client.password)
+            ? "pbkdf2_current"
+            : "legacy_hmac"
+          : null,
         would_rehash_on_login: !!(valid && needsRehash),
         note: valid
           ? needsRehash
-            ? "El login comprobara esta credencial contra el fallback (claro/legacy) y re-hasheara en el mismo login."
-            : "El login comprobara esta credencial con la JWT_KEY actual. Sin re-hash."
-          : "Credencial no valida tras la rotacion (verifica con la clave nueva Y las legacy).",
+            ? "Formato legacy: el login la acepta y re-hashea con PBKDF2 + sal en el mismo acceso."
+            : "Formato actual (PBKDF2 con sal). Sin re-hash."
+          : "Credencial no valida. El texto plano ya no se acepta como contraseña.",
       };
       r.code = 200;
       return r;
@@ -247,13 +264,17 @@ export async function fnPasswordMigrationValidate(params) {
       found: true,
       valid,
       format: classifyValue(user.password),
-      verifies_with: valid ? (needsRehash ? "legacy_or_clear" : "current_key") : null,
+      verifies_with: valid
+        ? isPasswordHashed(user.password)
+          ? "pbkdf2_current"
+          : "legacy_hmac"
+        : null,
       would_rehash_on_login: !!(valid && needsRehash),
       note: valid
         ? needsRehash
-          ? "El login comprobara esta credencial contra el fallback (claro/legacy) y re-hasheara en el mismo login."
-          : "El login comprobara esta credencial con la JWT_KEY actual. Sin re-hash."
-        : "Credencial no valida tras la rotacion (verifica con la clave nueva Y las legacy).",
+          ? "Formato legacy: el login la acepta y re-hashea con PBKDF2 + sal en el mismo acceso."
+          : "Formato actual (PBKDF2 con sal). Sin re-hash."
+        : "Credencial no valida. El texto plano ya no se acepta como contraseña.",
     };
     r.code = 200;
   } catch (error) {
