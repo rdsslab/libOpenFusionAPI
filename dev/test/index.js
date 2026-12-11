@@ -483,6 +483,17 @@ async function runAllTests() {
         args: ["seed_password_test.js"],
       },
       {
+        // Puro: overrides de aprovisionamiento (OFAPI_ADMIN_USER/EMAIL,
+        // OFAPI_SEED_ACCOUNTS, OFAPI_FORCE_PASSWORD_CHANGE). Es el flujo de
+        // venta: el provisionador deja UNA cuenta nombrada y con email real, con
+        // una clave que él generó y que el cliente debe rotar al entrar. Sin el
+        // recorte, un servidor de cliente se llevaría además `client_api`
+        // (acceso total) y `apiuser`.
+        label: "seed_accounts_test.js",
+        command: "node",
+        args: ["seed_accounts_test.js"],
+      },
+      {
         // Puro: la fila que sale de `EndpointLogger.getDataLog` ya no lleva
         // credenciales (body, query, params y cabeceras).
         label: "endpoint_logger_redaction_test.js",

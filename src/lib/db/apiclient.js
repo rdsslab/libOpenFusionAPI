@@ -1,7 +1,11 @@
 import { Op } from "sequelize";
 import { ApiClient, ApiKey, Application } from "./models.js";
 import { EncryptPwd, CreateRandomPassword, passwordMatches } from "../server/auth.js";
-import { resolveSeedPassword, logSeedPassword } from "./seedPassword.js";
+import {
+  resolveSeedPassword,
+  logSeedPassword,
+  isSeedOnlyAdmin,
+} from "./seedPassword.js";
 import { GenToken } from "../server/functionVars.js";
 import { validatePasswordSecurity } from "./utils.js";
 import dbsequelize from "./sequelize.js";
@@ -399,6 +403,15 @@ export const defaultApiClient = async () => {
   if (String(process.env.OFAPI_DISABLE_DEFAULT_USERS ?? "").toLowerCase() === "true") {
     console.warn(
       `[${new Date().toISOString()}] Seed: creacion del api client por defecto deshabilitada (OFAPI_DISABLE_DEFAULT_USERS=true).`
+    );
+    return true;
+  }
+
+  // Con OFAPI_SEED_ACCOUNTS=admin (aprovisionamiento como servicio) tampoco se
+  // siembra el api client: el cliente crea los suyos desde la API.
+  if (isSeedOnlyAdmin()) {
+    console.warn(
+      `[${new Date().toISOString()}] Seed: api client por defecto omitido (OFAPI_SEED_ACCOUNTS=admin).`
     );
     return true;
   }

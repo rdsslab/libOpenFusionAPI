@@ -15,7 +15,12 @@ import { Op } from "sequelize";
 import { createHmac, randomInt } from "crypto";
 import { getAppVarsByIdApp } from "./appvars.js";
 import { parseAppVarBoolean } from "./appvarType.js";
-import { resolveSeedPassword, logSeedPassword } from "./seedPassword.js";
+import {
+  resolveSeedPassword,
+  logSeedPassword,
+  applyAdminOverrides,
+  selectSeedAccounts,
+} from "./seedPassword.js";
 
 const DEFAULT_TOKEN_SECONDS = 3600; // 1 hora
 const REFRESH_TOKEN_SECONDS = 3600; // 1 hora
@@ -271,6 +276,9 @@ const DEFAULT_USERS = [
     data: { first_name: "client", last_name: "api", email: "superopenfusionapi@example.com", ctrl: fullAccessCtrl() },
   },
   {
+    // `adminEntry`: la cuenta que renombra OFAPI_ADMIN_USER y la única que
+    // siembra OFAPI_SEED_ACCOUNTS=admin. No se busca por nombre a propósito.
+    adminEntry: true,
     username: "admin",
     systemAdmin: true,
     data: { first_name: "admin", last_name: "user", email: "admin@example.com", ctrl: adminCtrl() },
@@ -314,8 +322,11 @@ export const defaultUser = async () => {
 
   try {
     const seedPassword = resolveSeedPassword();
+    // Overrides de aprovisionamiento (nombre/email del admin) y recorte de
+    // cuentas: OFAPI_SEED_ACCOUNTS=admin deja sembrada solo la del admin.
+    const seedUsers = selectSeedAccounts(applyAdminOverrides(DEFAULT_USERS));
 
-    for (const def of DEFAULT_USERS) {
+    for (const def of seedUsers) {
       const existingUser = await User.findOne({
         where: { username: def.username },
         attributes: ["iduser", "password", "ctrl", "change_password"],
@@ -327,9 +338,10 @@ export const defaultUser = async () => {
         await User.create({
           username: def.username,
           password: EncryptPwd(password),
-          // Clave aleatoria => cambio obligario. Clave elegida por el operador
-          // (OFAPI_ADMIN_PASSWORD) => no se fuerza.
-          change_password: !seedPassword.explicit,
+          // Clave aleatoria => cambio obligatorio. Clave elegida por el operador
+          // o el provisionador (OFAPI_ADMIN_PASSWORD) => solo si además se pidió
+          // con OFAPI_FORCE_PASSWORD_CHANGE.
+          change_password: !seedPassword.explicit || seedPassword.force,
           ...def.data,
         });
         logSeedPassword("usuario", def.username, seedPassword);
@@ -344,7 +356,7 @@ export const defaultUser = async () => {
         if (process.env.OFAPI_ALLOW_EMPTY_PASSWORD_RESTORE === "true") {
           await existingUser.update({
             password: EncryptPwd(seedPassword.password),
-            change_password: !seedPassword.explicit,
+            change_password: !seedPassword.explicit || seedPassword.force,
           });
           logSeedPassword("usuario", def.username, seedPassword);
           console.warn(
