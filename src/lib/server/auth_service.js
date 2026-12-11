@@ -5,6 +5,7 @@ import { resolveResource } from "./resourceMapper.js";
 import { ApiClient, ApiKey } from "../db/models.js";
 import { isApiKeyTokenUsable } from "./runtime/apiKeyPolicy.js";
 import { isChangePasswordPending, isChangePasswordEnforced } from "./auth.js";
+import { isTokenVersionRevoked } from "./runtime/tokenVersionPolicy.js";
 
 /**
  * Recursos que una sesión con cambio de contraseña obligatorio SÍ puede usar.
@@ -66,6 +67,14 @@ export class AuthService {
         if (!fresh) return false;
         if (fresh.enabled === false) return false;
         user = fresh;
+
+        // Sesion revocada: el token es anterior al ultimo logout / cambio de
+        // contraseña / reset / baja. Se decide con la fila, que en este camino ya
+        // se lee (ninguna consulta extra), y un token sin el claim cuenta como
+        // version 0: los emitidos antes del fix siguen funcionando.
+        if (isTokenVersionRevoked(user.token_version, data_aut?.Bearer?.data?.token_version)) {
+          return false;
+        }
 
         // Cambio de contraseña obligatorio: la sesión queda restringida a los
         // endpoints de autoservicio. Se comprueba con la fila re-leída de la BD
@@ -175,7 +184,7 @@ export class AuthService {
       const client = idclient
         ? await ApiClient.findOne({
             where: { idclient },
-            attributes: ["idclient", "status", "startAt", "endAt"],
+            attributes: ["idclient", "status", "startAt", "endAt", "token_version"],
           })
         : null;
 

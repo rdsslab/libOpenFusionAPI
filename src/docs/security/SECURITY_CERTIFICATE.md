@@ -100,6 +100,15 @@ test harness, not a finding against the server code.
 - `change_password` is **enforced server-side**: while it is pending, the session can only
   reach the self-service endpoints, decided from the database row on each request.
   Validated by `change_password_policy_test.js` and `seed_accounts_test.js`.
+- Session tokens are revocable **without a new table and without an extra query
+  per request**: a `token_version` field on the user row and on the API client row —
+  the two rows the authorization path already reads — compared against the claim the
+  token carries. The row wins: logout, a password change, an admin reset, disabling a
+  user, or suspending an API client invalidate every token issued before. A token
+  without the claim counts as version 0, so no format bug can lock everyone out.
+  Validated by `token_version_policy_test.js` (and the API key half by
+  `api_key_policy_test.js`). Reference:
+  [../auth/SEED_AND_PROVISIONING.md#8-session-revocation-token_version](../auth/SEED_AND_PROVISIONING.md#8-session-revocation-token_version).
 - Reference: [../auth/SEED_AND_PROVISIONING.md](../auth/SEED_AND_PROVISIONING.md).
 
 ### 3.6 Password-recovery hardening (OTP)

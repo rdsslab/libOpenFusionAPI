@@ -475,6 +475,15 @@ async function runAllTests() {
         args: ["change_password_policy_test.js"],
       },
       {
+        // Puro: la revocación de sesiones por versión. Un JWT era intocable:
+        // logout solo borraba la cookie y cambiar la contraseña no cerraba las
+        // sesiones abiertas. Ahora la fila manda sobre el claim, y un token sin
+        // el claim cuenta como 0 (un bump expulsa, un bug de formato no bloquea).
+        label: "token_version_policy_test.js",
+        command: "node",
+        args: ["token_version_policy_test.js"],
+      },
+      {
         // Puro: las contraseñas sembradas. Iban LITERALES en el código
         // (`admin/Adm1n@0penFusion!`, `apiuser/apiuser`), así que un despliegue
         // recién instalado quedaba accesible con credenciales del repositorio.

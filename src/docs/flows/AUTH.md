@@ -55,6 +55,18 @@ flowchart TD
 
 ---
 
+> A session token is **revocable** since the security audit: it carries a `token_version`
+> and the row wins — a logout, a password change, an admin reset or disabling the user
+> bumps `ofapi_user.token_version` and every token issued before is rejected on the
+> `system` path (the one that already re-reads the row, so it costs no extra query).
+> API key tokens follow the same rule against `ofapi_api_client.token_version`. On apps
+> other than `system` the token is still a pure JWT, which is why the default session
+> lifetime is short (`OFAPI_TOKEN_TTL_SECONDS`) and rotating `JWT_KEY` is the kill
+> switch. Details:
+> [../auth/SEED_AND_PROVISIONING.md#8-session-revocation-token_version](../auth/SEED_AND_PROVISIONING.md#8-session-revocation-token_version).
+
+---
+
 ## 2. Access decision by `access` level
 
 ```mermaid

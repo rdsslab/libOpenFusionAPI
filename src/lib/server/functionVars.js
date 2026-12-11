@@ -309,14 +309,23 @@ const ffprobeTool = createFfmpegTool("ffprobe");
  * internal modules are reorganised. Each wrapper keeps the same semantics as the
  * @param {any} data
  */
-export function GenToken(data, exp_seconds = 3600 * 2 /* 2 horas */, key = JWTKEY) {
+/**
+ * Emite un JWT de sesión.
+ *
+ * `token_version` viaja dentro del payload y es la contraparte del campo
+ * `token_version` de la fila del usuario (o del api client): si la fila sube,
+ * todo token con versión inferior queda revocado. Se emite con 0 por defecto,
+ * que es también el valor que se asume a un token antiguo sin el claim.
+ * Ver src/lib/server/runtime/tokenVersionPolicy.js.
+ */
+export function GenToken(data, exp_seconds = 3600 * 2 /* 2 horas */, key = JWTKEY, token_version = 0) {
   const seconds = Number.isFinite(Number(exp_seconds)) && Number(exp_seconds) > 0
     ? Number(exp_seconds)
     : 3600 * 2;
   const iat = getCorrectedNowSeconds();
   let exp = iat + seconds;
   return jwt.sign(
-    { data: { ...data, _rnd_: Math.random() }, iat, exp: exp },
+    { data: { ...data, _rnd_: Math.random(), token_version: Number(token_version) || 0 }, iat, exp: exp },
     key,
   );
 }

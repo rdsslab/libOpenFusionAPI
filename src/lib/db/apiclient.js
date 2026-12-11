@@ -7,6 +7,7 @@ import {
   isSeedOnlyAdmin,
 } from "./seedPassword.js";
 import { GenToken } from "../server/functionVars.js";
+import { nextTokenVersion } from "../server/runtime/tokenVersionPolicy.js";
 import { validatePasswordSecurity } from "./utils.js";
 import dbsequelize from "./sequelize.js";
 
@@ -246,10 +247,12 @@ export async function updateAPIClientPassword({
     // 4. Hashear nueva contraseña
     const hashedNewPassword = EncryptPwd(newPassword);
 
-    // 5. Actualizar contraseña
+    // 5. Actualizar contraseña y revocar las sesiones máquina de este cliente:
+    // los tokens de API key ya emitidos se validan contra esta fila.
     await user.update(
       {
         password: hashedNewPassword,
+        token_version: nextTokenVersion(user.get("token_version")),
       },
       {
         transaction,
@@ -360,6 +363,21 @@ export async function updateApiClient(idclient, data) {
     // Hashear password si se provee
     if (data.password) {
       data.password = EncryptPwd(data.password);
+    }
+
+    // Suspender o desactivar un cliente debe cerrar sus sesiones máquina, no
+    // solo bloquear el siguiente login: los tokens de API key ya emitidos se
+    // validan contra esta fila (ver AuthService.checkApiKeyToken).
+    const suspend =
+      data.status === "suspended" ||
+      data.status === "inactive" ||
+      data.enabled === false ||
+      data.enabled === "false";
+    if (suspend || data.token_version !== undefined) {
+      data.token_version =
+        data.token_version !== undefined
+          ? nextTokenVersion(data.token_version)
+          : nextTokenVersion(client.get("token_version"));
     }
 
     await client.update(data);

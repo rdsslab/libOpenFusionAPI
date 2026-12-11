@@ -6,6 +6,7 @@ import {
   isChangePasswordPending,
   isChangePasswordEnforced,
 } from "../server/auth.js";
+import { nextTokenVersion } from "../server/runtime/tokenVersionPolicy.js";
 import { GenToken, JWTKEY } from "../server/functionVars.js";
 import { validatePasswordSecurity } from "./utils.js";
 import { validateCtrlSchema, fullAccessCtrl, adminCtrl, emptyCtrl } from "../server/permissions.js";
@@ -22,7 +23,18 @@ import {
   selectSeedAccounts,
 } from "./seedPassword.js";
 
-const DEFAULT_TOKEN_SECONDS = 3600; // 1 hora
+/**
+ * Vida del token de sesión. Antes 1 h fija; ahora 15 min por defecto y
+ * configurable con `OFAPI_TOKEN_TTL_SECONDS`. El motivo es la ventana que ningún
+ * logout puede cerrar: una sesión de usuario filtrada sigue siendo válida hasta
+ * su `exp` en los endpoints de apps que no son `system` (ahí la fila no se lee).
+ * Más corto = ventana más corta; `refresh_token` sigue sin tener endpoint que lo
+ * consuma, así que el usuario vuelve a hacer login.
+ */
+const DEFAULT_TOKEN_SECONDS = (() => {
+  const fromEnv = Number(process.env.OFAPI_TOKEN_TTL_SECONDS);
+  return Number.isFinite(fromEnv) && fromEnv > 0 ? Math.floor(fromEnv) : 900;
+})();
 const REFRESH_TOKEN_SECONDS = 3600; // 1 hora
 
 // Recuperación de contraseña (OTP)
@@ -237,6 +249,13 @@ export async function updateUser(iduser, data) {
       data.password = EncryptPwd(data.password);
     }
 
+    // Dar de baja una cuenta debe cerrar sus sesiones, no solo bloque el
+    // siguiente login. (En la app system el `enabled` ya se comprueba en cada
+    // petición; la versión cubre además el resto de las apps.)
+    if (data.enabled === false || data.enabled === "false" || data.enabled === 0) {
+      data.token_version = nextTokenVersion(user.get("token_version"));
+    }
+
     await user.update(data);
 
     let result = user.toJSON();
@@ -342,6 +361,9 @@ export const defaultUser = async () => {
           // o el provisionador (OFAPI_ADMIN_PASSWORD) => solo si además se pidió
           // con OFAPI_FORCE_PASSWORD_CHANGE.
           change_password: !seedPassword.explicit || seedPassword.force,
+          // Vida de sesión acortada a propósito: es la ventana que ningún logout
+          // cierra en las apps distintas de `system` (ahí la fila no se lee).
+          exp_time: DEFAULT_TOKEN_SECONDS,
           ...def.data,
         });
         logSeedPassword("usuario", def.username, seedPassword);
@@ -394,6 +416,28 @@ export const defaultUser = async () => {
 };
 
 /**
+ * Sube la versión de token de un usuario: revoca todas sus sesiones emitidas
+ * antes. Lo usa el logout; devuelve false si el usuario no existe o si la
+ * escritura falla (un logout que no puede revocar no debe romper la respuesta).
+ *
+ * @param {number|string} iduser
+ * @returns {Promise<boolean>}
+ */
+export async function bumpUserTokenVersion(iduser) {
+  try {
+    const user = await User.findByPk(iduser, { attributes: ["iduser", "token_version"] });
+    if (!user) return false;
+    await user.update({
+      token_version: nextTokenVersion(user.get("token_version")),
+    });
+    return true;
+  } catch (error) {
+    console.error("bumpUserTokenVersion:", error);
+    return false;
+  }
+}
+
+/**
  * @param {string} username
  * @param {string} password
  */
@@ -437,7 +481,9 @@ export async function login(username, password) {
         ? Number(u.exp_time)
         : DEFAULT_TOKEN_SECONDS;
 
-    let token = GenToken({ admin: u }, tokenSeconds);
+    // El token viaja con la versión de la fila: si alguien la sube (logout,
+    // cambio de contraseña, reset, baja), esta sesión queda revocada.
+    let token = GenToken({ admin: u }, tokenSeconds, undefined, u.token_version);
     let refresh_token = GenToken(
       {
         api: {
@@ -526,10 +572,13 @@ export async function updateUserPassword({
     const hashedNewPassword = EncryptPwd(newPassword);
 
     // 5. Actualizar contraseña y desactivar la marca de cambio obligatorio
+    // Cambiar la contraseña invalida las sesiones abiertas: un token robado
+    // seguiría siendo válido hasta su `exp` si no subimos la versión.
     const [affectedRows] = await User.update(
       {
         password: hashedNewPassword,
         change_password: false,
+        token_version: nextTokenVersion(user.get("token_version")),
       },
       {
         where: { username },
@@ -614,7 +663,7 @@ export async function createUser(data) {
       change_password: data.change_password ?? true,
       start_date: data.start_date || "2000-01-01",
       end_date: data.end_date || "9999-12-31",
-      exp_time: data.exp_time ?? 3600,
+      exp_time: data.exp_time ?? DEFAULT_TOKEN_SECONDS,
       custom_data: data.custom_data !== undefined ? data.custom_data : null,
     });
 
@@ -676,6 +725,7 @@ export async function resetUserPassword(iduser, newPassword) {
   await user.update({
     password: EncryptPwd(newPassword),
     change_password: true,
+    token_version: nextTokenVersion(user.get("token_version")),
   });
 
   return {

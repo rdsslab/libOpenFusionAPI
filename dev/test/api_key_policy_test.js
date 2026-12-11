@@ -147,6 +147,66 @@ test("ventana con extremo ausente es abierta", () => {
   assert.equal(isWithinWindow(future, undefined, NOW), false);
 });
 
+test("token revocado: la fila manda sobre el claim", () => {
+  const base = { idapp: APP_A, idclient: CLIENT };
+  const client = { ...okClient };
+
+  // Mismo número o claim ausente (0) con fila en 0: acceso.
+  assert.equal(isApiKeyTokenUsable(base, APP_A, { ...client, token_version: 0 }, [okKey], NOW), true);
+  assert.equal(
+    isApiKeyTokenUsable({ ...base, token_version: 0 }, APP_A, { ...client, token_version: 0 }, [okKey], NOW),
+    true,
+    "claim y fila coinciden",
+  );
+
+  // Fila por delante del claim: revocado.
+  assert.equal(
+    isApiKeyTokenUsable({ ...base, token_version: 0 }, APP_A, { ...client, token_version: 1 }, [okKey], NOW),
+    false,
+    "un bump revoca los tokens anteriores",
+  );
+  assert.equal(
+    isApiKeyTokenUsable({ ...base, token_version: 3 }, APP_A, { ...client, token_version: 5 }, [okKey], NOW),
+    false,
+  );
+
+  // Claim por delante de la fila: no revoca (no debería pasar, pero no bloquea).
+  assert.equal(
+    isApiKeyTokenUsable({ ...base, token_version: 5 }, APP_A, { ...client, token_version: 1 }, [okKey], NOW),
+    true,
+  );
+});
+
+test("claim ausente o basura cuenta como version 0", () => {
+  for (const claim of [undefined, null, "", "x", -1, {}]) {
+    assert.equal(
+      isApiKeyTokenUsable(
+        { idapp: APP_A, idclient: CLIENT, token_version: claim },
+        APP_A,
+        { ...okClient, token_version: 0 },
+        [okKey],
+        NOW,
+      ),
+      true,
+      `claim ${JSON.stringify(claim)} no debe revocar`,
+    );
+  }
+  // ...y una fila en 1 sí revoca esos mismos tokens.
+  for (const claim of [undefined, null, "", "x", -1]) {
+    assert.equal(
+      isApiKeyTokenUsable(
+        { idapp: APP_A, idclient: CLIENT, token_version: claim },
+        APP_A,
+        { ...okClient, token_version: 1 },
+        [okKey],
+        NOW,
+      ),
+      false,
+      `claim ${JSON.stringify(claim)} con fila 1`,
+    );
+  }
+});
+
 test("isApiClientUsable rechaza null/undefined", () => {
   assert.equal(isApiClientUsable(null, NOW), false);
   assert.equal(isApiClientUsable(undefined, NOW), false);
