@@ -420,7 +420,9 @@ export async function fndeleteIntervalTask(params) {
  * Endpoint interno para que los handlers consulten si un abortToken fue abortado.
  * GET /system/interval-tasks/abort-check/:token
  * Responde 204 si no abortado, 410 si abortado (Gone).
- * No requiere autenticación especial: solo se usa internamente por handlers.
+ *
+ * El token ES el secreto (UUID v4 por corrida) y la ruta está restrictida a
+ * loopback: quien lo tiene ya es un proceso de la máquina. Ver src/lib/index.js.
  */
 export async function fnAbortCheck(params) {
   let r = { code: 204, data: undefined };
@@ -463,8 +465,11 @@ export async function fnAbortCheck(params) {
 /**
  * Endpoint de monitoreo para inspeccionar el estado del cache de abort tokens.
  * GET /system/interval-tasks/abort-cache
- * Requiere autenticación de sistema (internal token).
- * Devuelve: total tokens, tokens abortados, tokens activos, TTL configurado.
+ *
+ * Restringido a loopback por la ruta (ver src/lib/index.js): no pasa por el
+ * router de endpoints y por tanto no lleva autenticación de plataforma.
+ * Devuelve agregados (total, abortados, activos, TTL) y, por token, solo
+ * aborted/expired/ttl_remaining_ms: nunca material identificable del token.
  */
 export async function fnAbortCacheStatus(params) {
   let r = { code: 200, data: undefined };
@@ -497,12 +502,12 @@ export async function fnAbortCacheStatus(params) {
       if (isAborted) aborted++;
       if (!isExpired && !isAborted) active++;
 
+      // Sin identificador del token, ni truncado. Con los 8 primeros caracteres y
+      // las marcas temporales, quien tiene un token parcial puede confirmarlo
+      // contra este endpoint; los agregados cuentan lo mismo sin ese riesgo.
       tokens.push({
-        token: token.slice(0, 8) + "...", // truncated for safety
         aborted: isAborted,
         expired: isExpired,
-        created: data.created ? new Date(data.created).toISOString() : null,
-        expires: data.expires ? new Date(data.expires).toISOString() : null,
         ttl_remaining_ms: data.expires ? Math.max(0, data.expires - now) : 0,
       });
     }

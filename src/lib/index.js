@@ -220,8 +220,17 @@ export default class ServerAPI extends EventEmitter {
 
     this.fastify.addHttpMethod("QUERY", { hasBody: true, overrideExisting: true });
 
-    // Registrar endpoint interno para verificación de aborto (Fase 2)
+    // ── Rutas internas de aborto de tareas ────────────────────────────────
+    // NO pasan por el router de endpoints (no son entidades de `ofapi_endpoint`),
+    // así que tampoco pasan por la autenticación de la plataforma. Siempre fueron
+    // de uso interno: el emisor del token es el worker y quien lo consulta es un
+    // handler en la misma máquina. Se restrictan a loopback y, en el caso del
+    // monitoreo, se deja de devolver material de tokens.
     this.fastify.get("/system/interval-tasks/abort-check/:token", async (request, reply) => {
+      if (!AuthService.isLocalRequest(request)) {
+        reply.code(403).send({ error: "internal endpoint (loopback only)" });
+        return;
+      }
       const { fnAbortCheck } = await import("./server/functions/system/prd/interval_tasks/index.js");
       const params = { request, reply, server_data: this };
       const result = await fnAbortCheck(params);
@@ -233,6 +242,10 @@ export default class ServerAPI extends EventEmitter {
 
     // Registrar endpoint de monitoreo para cache de abort tokens
     this.fastify.get("/system/interval-tasks/abort-cache", async (request, reply) => {
+      if (!AuthService.isLocalRequest(request)) {
+        reply.code(403).send({ error: "internal endpoint (loopback only)" });
+        return;
+      }
       const { fnAbortCacheStatus } = await import("./server/functions/system/prd/interval_tasks/index.js");
       const params = { request, reply, server_data: this };
       const result = await fnAbortCacheStatus(params);
