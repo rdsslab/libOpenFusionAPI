@@ -1,5 +1,6 @@
 import soap from "soap";
 import { NEVER_FORWARDED_HEADERS } from "./forwardedHeaders.js";
+import { sanitizeSoapOptions, validateSoapWsdlUrl } from "./soapPolicy.js";
 import Ajv from "ajv";
 import { schema_input_genericSOAP } from "./json_schemas.js";
 import { mergeObjects } from "../server/utils.js";
@@ -67,10 +68,9 @@ const getWsdlAuthorizationHeader = (SOAPParameters) => {
 };
 
 const buildSoapClientOptions = (SOAPParameters) => {
-  const baseOptions =
-    SOAPParameters?.options && typeof SOAPParameters.options === "object"
-      ? JSON.parse(JSON.stringify(SOAPParameters.options))
-      : {};
+  // El endpoint manda sus options y node-soap las acepta tal cual: allowlist de
+  // claves y rejectUnauthorized forzado. Ver soapPolicy.js.
+  const baseOptions = sanitizeSoapOptions(SOAPParameters?.options);
 
   const authorization = getWsdlAuthorizationHeader(SOAPParameters);
 
@@ -373,8 +373,13 @@ export const SOAPGenericClient = async (
   }
 
   if (describe || validate_schema_input_genericSOAP(SOAPParameters)) {
+    const wsdl = validateSoapWsdlUrl(SOAPParameters.wsdl);
+    if (!wsdl.ok) {
+      return { error: [wsdl.error] };
+    }
+
     const clientOptions = buildSoapClientOptions(SOAPParameters);
-    let client = await getSoapClient(SOAPParameters.wsdl, clientOptions);
+    let client = await getSoapClient(wsdl.value, clientOptions);
 
     // Forward request headers to the SOAP client, excluding those that cause errors.
     // SOAP_BLOCKED_HEADERS (Set) handles exact matches in O(1).

@@ -440,6 +440,14 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la política del handler SOAP. Pasaba a node-soap las options tal
+        // cual (rejectUnauthorized:false incluido) y bajaba el WSDL de cualquier
+        // URL: allowlist de claves + bloqueo opt-in de hosts privados.
+        label: "soap_policy_test.js",
+        command: "node",
+        args: ["soap_policy_test.js"],
+      },
+      {
         // Puro: la política de la cookie de sesión. Se emitía con SameSite=Lax y
         // Secure solo si la petición era HTTPS; ahora es HttpOnly + SameSite=Strict
         // + Secure forzado, con override documentado.
