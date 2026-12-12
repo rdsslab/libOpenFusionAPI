@@ -347,7 +347,7 @@ The lock TTL is `exec_time_limit + 30 s` grace period. A crashed worker leaves t
 
 - Worker generates `X-OFAPI-Abort-Token` header per run.
 - Shared cache `globalThis.__ofapi_abort_token_cache` (auto-TTL cleanup).
-- Internal endpoint `GET /system/interval-tasks/abort-check/:token` → `204` (running) / `410` (aborted).
+- Internal endpoint `GET /system/interval-tasks/abort-check/:token` → `204` (running) / `410` (aborted). **Loopback only**: it does not go through the endpoint router, so it has no platform auth and the route is restricted to `127.0.0.1` (403 otherwise). A handler in the same host can call it; a remote caller cannot.
 - Endpoint handlers receive the token and can react:
   - **JS/VM handlers**: `$_ABORT_TOKEN_` (string) and `$_ABORT_CHECK()` (throws if aborted).
   - **SQL handlers** (PostgreSQL, SQLite, Oracle, MSSQL, HANA): native `statement_timeout` / `queryTimeout` / `requestTimeout` cancels the query in the database.

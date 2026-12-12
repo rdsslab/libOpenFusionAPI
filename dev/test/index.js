@@ -439,6 +439,14 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: isLocalRequest, que es lo que restringe a loopback las rutas
+        // internas de aborto y el receptor de hooks. Antes esas rutas no tenían
+        // ningún control: cualquiera leía el estado del cache de tokens.
+        label: "local_request_test.js",
+        command: "node",
+        args: ["local_request_test.js"],
+      },
+      {
         // Puro: las cabeceras que se reenvían a un destino externo. El handler
         // FETCH copiaba request.headers tal cual, así que Authorization y Cookie
         // (el JWT de sesión) acababan en manos de un tercero.
