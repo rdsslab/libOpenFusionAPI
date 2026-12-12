@@ -34,10 +34,10 @@ function test(name, fn) {
 }
 
 test("el body de login no guarda la contraseña", () => {
-  const out = redactSecrets({ username: "admin", password: "Sup3r@0penFusion!" }, LOG_KEYS);
+  const out = redactSecrets({ username: "admin", password: "contrasena-de-prueba-local-2026!" }, LOG_KEYS);
   assert.equal(out.username, "admin", "el usuario sigue: hace falta para depurar");
   assert.equal(out.password, REDACTED);
-  assert.ok(!JSON.stringify(out).includes("Sup3r@0penFusion!"), "el valor no puede sobrevivir en ninguna clave");
+  assert.ok(!JSON.stringify(out).includes("contrasena-de-prueba-local-2026!"), "el valor no puede sobrevivir en ninguna clave");
 });
 
 test("las cabeceras conservan la credencial enmascarada, no borrada", () => {

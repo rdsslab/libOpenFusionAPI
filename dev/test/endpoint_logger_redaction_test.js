@@ -87,12 +87,12 @@ function test(name, fn) {
 test("nivel 2: el body de un login fallido no guarda la contraseña", () => {
   const row = logger.getDataLog(
     2,
-    makeRequest({ body: { username: "admin", password: "Adm1n@0penFusion!" } }),
+    makeRequest({ body: { username: "admin", password: "contrasena-de-prueba-local-2026!" } }),
     makeReply(401),
   );
   assert.equal(row.body.password, REDACTED);
   assert.equal(row.body.username, "admin");
-  assert.ok(!serialize(row).includes("Adm1n@0penFusion!"), "la contraseña no puede aparecer en ninguna columna");
+  assert.ok(!serialize(row).includes("contrasena-de-prueba-local-2026!"), "la contraseña no puede aparecer en ninguna columna");
 });
 
 test("nivel 2: la query se redacta igual que el body", () => {
@@ -147,11 +147,11 @@ test("nivel 3: la respuesta se redacta y sus set-cookie también", () => {
 test("una excepción que rebotó el body no lo persiste", () => {
   const row = logger.getDataLog(
     2,
-    makeRequest({ body: { username: "admin", password: "Adm1n@0penFusion!" } }),
-    makeReply(400, { exception: { message: "bad", data: { password: "Adm1n@0penFusion!" } } }),
+    makeRequest({ body: { username: "admin", password: "contrasena-de-prueba-local-2026!" } }),
+    makeReply(400, { exception: { message: "bad", data: { password: "contrasena-de-prueba-local-2026!" } } }),
   );
   assert.equal(row.message.data.password, REDACTED);
-  assert.ok(!serialize(row).includes("Adm1n@0penFusion!"));
+  assert.ok(!serialize(row).includes("contrasena-de-prueba-local-2026!"));
 });
 
 test("nivel 0: sigue devolviendo undefined (logueo desactivado)", () => {

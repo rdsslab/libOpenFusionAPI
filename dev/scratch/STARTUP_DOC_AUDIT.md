@@ -21,7 +21,7 @@ Flujo verificado en C:
 ```bash
 # Login (Basic Auth — no body JSON)
 curl -X POST http://localhost:3000/api/system/system/login/prd \
-  -u "superopenfusionapi:Sup3r@0penFusion!"
+  -u "superopenfusionapi:$PASSWORD"
 # → {"login":true,"user":{...}, ...}
 
 # Endpoints públicos
@@ -70,10 +70,10 @@ curl -X POST http://localhost:3000/api/system/mcp/server/prd \
 - Los usuarios seed solo viven en `src/lib/db/user.js`:
   | usuario | password | rol |
   |---|---|---|
-  | `superopenfusionapi` | `Sup3r@0penFusion!` | system admin |
-  | `admin` | `Adm1n@0penFusion!` | system admin |
-  | `demo` | `D3m0@0penFusion!` | solo lectura dev |
-  | `client_api` | `Cl13nt@0penFusion!` | api client |
+  | `superopenfusionapi` | _(retirada)_ | system admin |
+  | `admin` | _(retirada)_ | system admin |
+  | `demo` | _(retirada)_ | solo lectura dev |
+  | `client_api` | _(retirada)_ | api client |
 - Además se crean con `change_password: true` (obligan a cambiarla en el primer login),
   detalle tampoco mencionado al primer usuario.
 

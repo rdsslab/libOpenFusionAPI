@@ -1,7 +1,7 @@
 // Endpoints demo MSSQL para validar tedious@20 / ConnectionPool
 // Se agregan al seed demo.js según el plan de implementacion (security/tedious-update)
 // Uso: handler JS + sequelize + tedious@20.3.8 + MSSQL localhost:1433 (mssql_test)
-// Credenciales: sa / Of@piMs!2026#Db / master
+// Credenciales: sa / (valor local de prueba) / master
 
 // 1) SELECT constante con verbose
 export const mssql_demo_constant = `
@@ -9,7 +9,7 @@ const DataTypes = (await import("sequelize")).DataTypes;
 const s = new (await import("sequelize")).Sequelize({
   database: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.database || "master",
   username: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.username || "sa",
-  password: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.password || "Of@piMs!2026#Db",
+  password: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.password || "mssql-pass-de-prueba-local",
   host: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.host || "localhost",
   port: Number($_APP_VARS_["$_VAR_MSSQL_TEST"]?.port || 1433),
   dialect: "mssql",
@@ -28,7 +28,7 @@ const { Sequelize } = await import("sequelize");
 const s = new Sequelize({
   database: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.database || "master",
   username: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.username || "sa",
-  password: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.password || "Of@piMs!2026#Db",
+  password: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.password || "mssql-pass-de-prueba-local",
   host: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.host || "localhost",
   port: Number($_APP_VARS_["$_VAR_MSSQL_TEST"]?.port || 1433),
   dialect: "mssql",
@@ -48,7 +48,7 @@ const { Sequelize } = await import("sequelize");
 const s = new Sequelize({
   database: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.database || "master",
   username: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.username || "sa",
-  password: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.password || "Of@piMs!2026#Db",
+  password: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.password || "mssql-pass-de-prueba-local",
   host: $_APP_VARS_["$_VAR_MSSQL_TEST"]?.host || "localhost",
   port: Number($_APP_VARS_["$_VAR_MSSQL_TEST"]?.port || 1433),
   dialect: "mssql",

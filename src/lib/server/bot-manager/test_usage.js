@@ -4,7 +4,7 @@ import { BotManager } from './manager.js';
 const DB_BOTS = [
     {
         id: 'bot_1',
-        token: '1878582988:AAH3Q1j5LzAo8cEBXYtMEEEy4swosLq6SZ8', // This will fail auth in real grammy (401 Unauthorized)
+        token: '123456789:AA-FAKE-TOKEN-NOT-REAL-FOR-LOCAL-TESTS-ONLY', // This will fail auth in real grammy (401 Unauthorized)
         code: `
             $BOT.command('start', (ctx) => ctx.reply('Hello from Bot 1!'));
             console.log('Bot 1 handlers configured');

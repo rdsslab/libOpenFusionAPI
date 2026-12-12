@@ -36,7 +36,7 @@ function test(name, fn) {
   }
 }
 
-const TOKEN = "7812345678:AAF-aBcDeFgHiJkLmNoPqRsTuVwXyZ-1234";
+const TOKEN = "un-token-de-bot-de-prueba-que-no-es-un-secreto";
 
 test("describeToken distingue configurado de vacío", () => {
   assert.equal(describeToken("").configured, false);
@@ -46,7 +46,7 @@ test("describeToken distingue configurado de vacío", () => {
 
   const d = describeToken(TOKEN);
   assert.equal(d.configured, true);
-  assert.equal(d.hint, "1234", "los últimos caracteres, para identificar sin leer");
+  assert.equal(d.hint, "reto", "los últimos caracteres, para identificar sin leer");
 });
 
 test("el hint no deja reconstruir el token", () => {
@@ -63,7 +63,7 @@ test("maskBotToken quita el token y deja el descriptor", () => {
 
   assert.ok(!("token" in masked), "el token no puede seguir en el objeto");
   assert.equal(masked.token_configured, true);
-  assert.equal(masked.token_hint, "1234");
+  assert.equal(masked.token_hint, "reto");
   // El resto de la fila se mantiene intacto: la GUI sigue teniendo todo lo demás.
   assert.equal(masked.idbot, "b1");
   assert.equal(masked.name, "mibot");

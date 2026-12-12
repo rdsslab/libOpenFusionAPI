@@ -269,7 +269,7 @@ export async function updateUser(iduser, data) {
 /**
  * Usuarios creados por defecto al arranque. Sus contraseñas YA NO van literales
  * en el código: con ellas en el repositorio, un despliegue recién instalado
- * quedaba accesible con `admin/Adm1n@0penFusion!` para cualquiera que hubiera
+ * quedaba accesible con credenciales fijas para cualquiera que hubiera
  * leído el repo. Las resuelve `seedPassword.js`:
  *
  *  - `OFAPI_ADMIN_PASSWORD` definida => esa para todas las cuentas por defecto
