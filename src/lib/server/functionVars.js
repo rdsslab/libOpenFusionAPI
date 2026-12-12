@@ -5,6 +5,14 @@ import mongoose from "mongoose";
 import * as luxon from "luxon";
 import * as sequelize from "sequelize";
 import * as agentKit from "@rdsslab/agentkit";
+import {
+  createBatteriesAgent,
+  createBatteriesTools,
+} from "@rdsslab/agentkit/tools/batteries.js";
+import {
+  createVideoFrameExtractor,
+  prepareVideoAttachments,
+} from "@rdsslab/agentkit/tools/media/frames/index.js";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import nodemailer from "nodemailer";
 import * as xmlCrypto from "xml-crypto";
@@ -1835,12 +1843,332 @@ $_RETURN_DATA_ = {
       web: "https://github.com/rdsslab/libAgentKit",
       notes: [
         "Provides the @rdsslab/agentkit public API as a namespace import (`import * as agentKit from \"@rdsslab/agentkit\"`).",
+        "Helpers that live outside the package core (`tools/...`) are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments`.",
       ],
       agentGuidance: [
         "Inspect `Object.keys(agentKit)` to confirm the available exports for the installed version before relying on a specific API.",
       ],
       example: `
 $_RETURN_DATA_ = Object.keys(agentKit);
+      `
+    },
+
+    createBatteriesAgent: {
+      fn: request && reply ? createBatteriesAgent : undefined,
+      description: "Creates an AgentKit agent already configured with the standard tool set (`calculator`, `web_search`, `fetch_page`, `create_file` by default), without wiring each tool by hand.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/tools/batteries.js` (outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "Each tool accepts `true` (enable with defaults), `false`/`null` (disable: it is not registered, so the model cannot call it) or an options object forwarded to that tool's factory.",
+        "`runCommand`, `transcribeAudio` and `speak` are disabled by default and require a configuration object: `runCommand` needs e.g. `{ allowedBinaries: [...] }`; `transcribeAudio`/`speak` need `{ baseUrl, ... }` or a prebuilt `transcriber`/`speaker`.",
+        "`extraTools` (and its alias `tools`) appends your own tool definitions; `agentOptions` forwards the remaining `createAgent` options (`limits`, `clarification`, `onEvent`, `permissions`, etc.).",
+        "Returns the same object as `createAgent`: call `agent.createSession()` to obtain an `AgentSession` with `send()`.",
+      ],
+      agentGuidance: [
+        "Prefer this factory when the endpoint needs a ready-to-run agent with standard tools; use `createBatteriesTools` if you only need the tool array.",
+        "Never pass `true` to `runCommand`, `transcribeAudio` or `speak`: they need explicit configuration and throw a `TypeError` otherwise.",
+      ],
+      params: [
+        {
+          name: "provider",
+          description: "AgentKit provider instance, e.g. `createOllamaProvider({ model: 'qwen3.5:4b' })` or `createOpenAICompatibleProvider({ ... })`.",
+          required: true,
+          type: "object",
+          default: null,
+        },
+        {
+          name: "calculator",
+          description: "Exact BigInt arithmetic tool.",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "webSearch",
+          description: "Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...).",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "fetchPage",
+          description: "Reads a public URL and extracts text (SSRF guard).",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "createFile",
+          description: "Creates file artifacts with the core contract.",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "runCommand",
+          description: "Executes allowlisted binaries. Disabled by default; requires an options object such as `{ allowedBinaries: ['ls'] }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "transcribeAudio",
+          description: "Whisper local STT. Requires `{ baseUrl, ... }` or `{ transcriber }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "speak",
+          description: "Supertonic local TTS. Requires `{ baseUrl, ... }` or `{ speaker }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "extraTools",
+          description: "Additional tool definitions created by the caller.",
+          required: false,
+          type: "array",
+          default: "[]",
+        },
+        {
+          name: "tools",
+          description: "Alias of `extraTools` (both arrays are concatenated).",
+          required: false,
+          type: "array",
+          default: "[]",
+        },
+        {
+          name: "agentOptions",
+          description: "Remaining `createAgent` options: `limits`, `clarification`, `onEvent`, `onPermissionAsk`, `permissions`, `summarizer`, `context`.",
+          required: false,
+          type: "object",
+          default: null,
+        },
+      ],
+      return: {
+        type: "object",
+        description: "Agent object returned by `createAgent`, with a `createSession(options?)` method that returns an `AgentSession`.",
+      },
+      example: `
+const agent = createBatteriesAgent({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  webSearch: false, // calculator, fetchPage and createFile stay enabled
+  limits: { maxRounds: 4 },
+});
+
+const session = agent.createSession({ system: "Answer briefly." });
+const envelope = await session.send({ text: "What is 2 + 2?" });
+
+$_RETURN_DATA_ = envelope;
+      `
+    },
+
+    createBatteriesTools: {
+      fn: request && reply ? createBatteriesTools : undefined,
+      description: "Returns the standard AgentKit tool list according to configuration, ready for `createAgent` or `createRuntime`.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/tools/batteries.js` (outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "Default enabled tools: `calculator`, `web_search`, `fetch_page`, `create_file`. `runCommand`, `transcribeAudio` and `speak` are disabled unless an explicit options object is provided.",
+        "`false`/`null` disables a tool; `true` enables it with defaults; an object is forwarded as that tool's options. `extraTools` appends caller-defined tools.",
+      ],
+      agentGuidance: [
+        "Use this when you already manage the agent/session yourself and only need the standard tool array.",
+        "Do not rely on disabled tools being callable: they are not registered, so the model cannot see them.",
+      ],
+      params: [
+        {
+          name: "calculator",
+          description: "Exact BigInt arithmetic tool.",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "webSearch",
+          description: "Web search tool; options are forwarded to its factory.",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "fetchPage",
+          description: "Reads a public URL and extracts text (SSRF guard).",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "createFile",
+          description: "Creates file artifacts with the core contract.",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "runCommand",
+          description: "Executes allowlisted binaries. Disabled by default; requires an options object such as `{ allowedBinaries: ['ls'] }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "transcribeAudio",
+          description: "Whisper local STT. Requires `{ baseUrl, ... }` or `{ transcriber }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "speak",
+          description: "Supertonic local TTS. Requires `{ baseUrl, ... }` or `{ speaker }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "extraTools",
+          description: "Additional tool definitions created by the caller.",
+          required: false,
+          type: "array",
+          default: "[]",
+        },
+      ],
+      return: {
+        type: "array",
+        description: "Array of AgentKit tool objects ready for `createAgent({ provider, tools })` or `createRuntime({ tools })`.",
+      },
+      example: `
+const tools = createBatteriesTools({
+  calculator: false,
+  extraTools: [myCustomTool],
+});
+
+const agent = agentKit.createAgent({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  tools,
+});
+
+$_RETURN_DATA_ = tools.map((tool) => tool.name);
+      `
+    },
+
+    createVideoFrameExtractor: {
+      fn: request && reply ? createVideoFrameExtractor : undefined,
+      description: "Extracts a bounded sequence of JPEG frames from a video with FFmpeg, for models that accept images but not native video input.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/tools/media/frames/index.js` (outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "Requires the `ffmpeg` binary in `PATH`; inject `implementation` to replace it (tests or custom hosts).",
+        "Sampling is uniform and bounded: `maxFrames` 6, `maxDurationSec` 60 and `width` 512 by default. It does NOT guarantee that every event in the video is captured.",
+        "Audio is not analyzed unless a `transcriber` (STT adapter with `transcribe({ data, mimeType, signal })`) is injected.",
+        "This package provides NO dedicated image-analysis/image-generation helper beyond this adapter and `createImageFromHTML`.",
+      ],
+      agentGuidance: [
+        "Use this when a vision-capable model must inspect a video: extract frames, then call `prepareVideoAttachments` and send the returned image attachments with its `contextText`.",
+        "Never claim native video understanding: the honest strategy is `frames` (or `frames+stt` when a transcriber is injected).",
+      ],
+      params: [
+        {
+          name: "implementation",
+          description: "Optional injectable extractor used instead of FFmpeg.",
+          required: false,
+          type: "function",
+          default: null,
+        },
+        {
+          name: "transcriber",
+          description: "Optional STT adapter with `transcribe({ data, mimeType, signal })`; makes the strategy `frames+stt`.",
+          required: false,
+          type: "object",
+          default: null,
+        },
+        {
+          name: "maxFrames",
+          description: "Maximum number of frames to extract.",
+          required: false,
+          type: "number",
+          default: 6,
+        },
+        {
+          name: "maxDurationSec",
+          description: "Maximum sampled window, in seconds.",
+          required: false,
+          type: "number",
+          default: 60,
+        },
+        {
+          name: "width",
+          description: "Downscale width of each frame, in pixels.",
+          required: false,
+          type: "number",
+          default: 512,
+        },
+      ],
+      return: {
+        type: "object",
+        description: "Extractor object with `extractFrames({ data, mimeType })`, `strategy` and `service`.",
+      },
+      example: `
+const extractor = createVideoFrameExtractor({ maxFrames: 4, width: 512 });
+const extracted = await extractor.extractFrames({
+  data: videoBuffer,
+  mimeType: "video/mp4",
+});
+
+const { attachments, contextText } = prepareVideoAttachments(extracted, { label: "clip.mp4" });
+
+$_RETURN_DATA_ = {
+  strategy: extractor.strategy,
+  frames: extracted.frames.length,
+  attachments: attachments.length,
+  contextText,
+};
+      `
+    },
+
+    prepareVideoAttachments: {
+      fn: request && reply ? prepareVideoAttachments : undefined,
+      description: "Turns a video frame extraction result into image attachments and context text that an AgentKit session can send to a vision-capable model.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/tools/media/frames/index.js` (outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "Returns `{ attachments, contextText }`; each attachment is an image block with its frame timestamp.",
+        "The caller sends `{ text: contextText, attachments }` to `session.send()`; the core drops the images with a `CAPABILITY_UNSUPPORTED` warning when the model has no vision support.",
+      ],
+      agentGuidance: [
+        "Use it immediately after `createVideoFrameExtractor`; do not hand-build frame attachments when this helper is available.",
+        "Keep the `contextText` in the prompt: it declares the sampling strategy honestly and carries the frame timestamps.",
+      ],
+      params: [
+        {
+          name: "extracted",
+          description: "Result object returned by `extractor.extractFrames(...)`.",
+          required: true,
+          type: "object",
+          default: null,
+        },
+        {
+          name: "label",
+          description: "Human-readable source label used in the context text.",
+          required: false,
+          type: "string",
+          default: "video.mp4",
+        },
+      ],
+      return: {
+        type: "object",
+        description: "`{ attachments, contextText }`: image attachments ready for `session.send()` plus the context text that declares the sampling strategy.",
+      },
+      example: `
+const { attachments, contextText } = prepareVideoAttachments(extracted, { label: "clip.mp4" });
+
+const envelope = await session.send({
+  text: \`Describe the video.\\n\\n\${contextText}\`,
+  attachments,
+});
       `
     },
 

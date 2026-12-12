@@ -2,7 +2,7 @@
 
 ## Quick commands (verified in this repo)
 
-- Version: `15.0.0` (bumped from 14.4.0; breaking JS-handler API change)
+- Version: `16.1.0` (see `CHANGELOG.md`; `16.0.0` was the breaking JS-handler API change)
 - Build / syntax check: `node --check src/lib/handler/hive-worker.js && node --check src/lib/handler/hiveDriver.js`
 - Full handler docs: `npm run docs:handlers` (rebuilds `docs/index` and validates handler docs)
 - Version bump script: `npm run set_version`
@@ -10,6 +10,9 @@
 
 ## What changed recently (agent-critical)
 
+- **JS handler – AgentKit helpers**: `src/lib/server/functionVars.js` exposes `agentKit` (namespace of `@rdsslab/agentkit`) plus the off-core helpers `createBatteriesAgent`, `createBatteriesTools` (`tools/batteries.js`) and `createVideoFrameExtractor`, `prepareVideoAttachments` (`tools/media/frames/index.js`). They are **not** in `Object.keys(agentKit)` because they live outside the package core.
+- JS handler docs are generated: edit `functionVars.js`, then run `npm run docs:js-api`; never hand-edit `src/docs/handlers/JS/libraries/*.md` (the directory is wiped on regeneration).
+- Agent-facing JS contract: `src/docs/handlers/JS/AI_SKILL.md`; human guide: `src/docs/handlers/JS/README.md`.
 - `HIVE_DRIVER` (label `HIVE-DRIVER`) is an independent handler, not `SQL_DRIVER`.
 - `hive-worker.js`: supports `protocol` (`V6` / `V10`) and `transport` (`framed` / `buffered`) per endpoint via `custom_data`. Default: V10 + framed.
 - `hiveDriver.js`: `protocol`, `client_protocol`, `transport` added to override allowlist (`hiveCeiling`) and reserved request keys.

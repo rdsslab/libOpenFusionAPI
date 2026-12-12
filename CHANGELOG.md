@@ -18,33 +18,16 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
-## [15.0.1] - 2026-11-30
-
-### Fixed
-
-- **`/api/system/bots/logs` – `lightweight=false` vuelve a funcionar**: el handler comparaba `lightweight !== false` contra un valor que, por query string, llega como `"false"` (string truthy). El modo completo era inalcanzable por HTTP: `message`, `metadata` y `provider_response` se omitían siempre, incluso pidiendo `lightweight=false`. Ahora el flag se normaliza con el helper compartido `parseBooleanFlag` (mismo criterio que `/logs`), de modo que el body JSON booleano y la query string producen el mismo resultado. Regresión cubierta por `dev/test/parse_boolean_flag_test.js`.
+## [Unreleased]
 
 ---
 
-## [16.0.0] - 2026-12-10
-
-### Breaking
-
-- **JS Handler – helpers de agentkit/IA eliminados del sandbox**: se eliminaron las exposiciones `askAgent`, `AgentSession`, `askIAWithProviderMCP`, `createAIProviderMCPClient`, `listMcpTools`, `webSearch`, `readDocument`, `transcribeAudio`, `synthesizeSpeech`, `extractVideoFrames`, `describeMediaSupport`, `enhancedAskAgent`, `resolveRuntimeProfile`, `profileModel` y el namespace/adaptador previo `agentKit`/`ia.js`. Los endpoints JS que dependan de estos helpers deben migrar.
-- **Seeds/demo**: se retiraron los endpoints demo que usaban `askIAWithProviderMCP`.
+## [16.1.0] - 2026-12-12
 
 ### Added
 
-- **JS Handler – `agentKit` como librería de paquete**: se expone `agentKit` en `listFunctionsVars` como namespace import directo de `@rdsslab/agentkit` (`github:rdsslab/libAgentKit#main`), disponible en el sandbox JS como una librería más. Documentado para humanos (`src/docs/handlers/JS/README.md`, `src/docs/handlers/JS/libraries/agentKit.md`) y para agentes IA (`src/docs/handlers/JS/AI_SKILL.md`).
-
-### Changed
-
-- Dependencia `@rdsslab/agentkit` restaurada en `package.json` como `github:rdsslab/libAgentKit#main`.
-
-## [Unreleased]
-
-### Added
-
+- **JS Handler – `createBatteriesAgent` / `createBatteriesTools` en el sandbox**: `functionVars` expone la fábrica "baterías incluidas" de `@rdsslab/agentkit` (v1.2.0, `tools/batteries.js`). `createBatteriesAgent` devuelve un agent ya configurado (`calculator`, `web_search`, `fetch_page`, `create_file` activos por defecto; `runCommand`/`transcribeAudio`/`speak` solo con configuración explícita) y `createBatteriesTools` devuelve el array de tools para `createAgent`/`createRuntime`. Como viven fuera del núcleo del paquete, no aparecen en `Object.keys(agentKit)`: se exponen como variables propias (`createBatteriesAgent`, `createBatteriesTools`).
+- **JS Handler – helpers de vídeo/imagen de AgentKit**: se exponen `createVideoFrameExtractor` y `prepareVideoAttachments` (`@rdsslab/agentkit/tools/media/frames/index.js`), que extraen fotogramas acotados con FFmpeg y los convierten en adjuntos de imagen + `contextText` para modelos con visión. El paquete no incluye un helper dedicado de generación/análisis de imágenes; `createImageFromHTML` sigue cubriendo HTML→imagen. Documentado para humanos (`src/docs/handlers/JS/README.md`, páginas autogeneradas), para agentes IA (`src/docs/handlers/JS/AI_SKILL.md`) y en la guía de dependencia `src/docs/dependencies/agentkit.md`.
 - **JS Handler – soporte `ffmpeg`/`ffprobe`**: nuevos helpers seguros `ffmpeg.run(args, options?)` y `ffprobe.run(args, options?)` expuestos en `functionVars` (sandbox de handlers JS). Ejecutan los binarios del sistema con `child_process.spawn` (`shell:false`, whitelist `ffmpeg|ffprobe`, `args: string[]`) para evitar inyección de comandos y desbordes de buffer de `exec` ante la salida verbosa de ffmpeg; capturan `stdout/stderr` con límites configurables, timeout y sin callbacks de streaming/progreso. Si el binario no está instalado en `PATH`, `run()` rechaza con error `ENOENT` claro. Documentación autogenerada para humanos/agentes (`src/docs/handlers/JS/libraries/ffmpeg.md`, `ffprobe.md`, índice) y mención en `src/docs/handlers/JS/README.md`. Prueba E2E: `dev/test/ffmpeg_functionvars_test.js`.
 
 ### Security
@@ -88,6 +71,23 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.0.0] - 2026-12-10
+
+### Breaking
+
+- **JS Handler – helpers de agentkit/IA eliminados del sandbox**: se eliminaron las exposiciones `askAgent`, `AgentSession`, `askIAWithProviderMCP`, `createAIProviderMCPClient`, `listMcpTools`, `webSearch`, `readDocument`, `transcribeAudio`, `synthesizeSpeech`, `extractVideoFrames`, `describeMediaSupport`, `enhancedAskAgent`, `resolveRuntimeProfile`, `profileModel` y el namespace/adaptador previo `agentKit`/`ia.js`. Los endpoints JS que dependan de estos helpers deben migrar.
+- **Seeds/demo**: se retiraron los endpoints demo que usaban `askIAWithProviderMCP`.
+
+### Added
+
+- **JS Handler – `agentKit` como librería de paquete**: se expone `agentKit` en `listFunctionsVars` como namespace import directo de `@rdsslab/agentkit` (`github:rdsslab/libAgentKit#main`), disponible en el sandbox JS como una librería más. Documentado para humanos (`src/docs/handlers/JS/README.md`, `src/docs/handlers/JS/libraries/agentKit.md`) y para agentes IA (`src/docs/handlers/JS/AI_SKILL.md`).
+
+### Changed
+
+- Dependencia `@rdsslab/agentkit` restaurada en `package.json` como `github:rdsslab/libAgentKit#main`.
+
+---
+
 ## [15.0.3] - 2026-12-02
 
 ### Fixed
@@ -101,6 +101,14 @@ see [MIGRATION.md](./MIGRATION.md).
 ### Fixed
 
 - **`JSON_ADAPTER.getData` conserva strings vacíos**: en MSSQL, un AppVar de texto vacío (`""`) se parseaba con `JSON.parse("")`, fallaba y caía en `defaultValue` (normalmente `{}`); después `String({})` producía `"[object Object]"`. Esto rompía AppVars de texto como `$_VAR_ALLOWED_USER_IDS` cuando estaban vacíos. Ahora, si el valor es string y no es JSON válido, se devuelve el string original tal cual (incluido `""`), preservando la semántica de configuración.
+
+---
+
+## [15.0.1] - 2026-11-30
+
+### Fixed
+
+- **`/api/system/bots/logs` – `lightweight=false` vuelve a funcionar**: el handler comparaba `lightweight !== false` contra un valor que, por query string, llega como `"false"` (string truthy). El modo completo era inalcanzable por HTTP: `message`, `metadata` y `provider_response` se omitían siempre, incluso pidiendo `lightweight=false`. Ahora el flag se normaliza con el helper compartido `parseBooleanFlag` (mismo criterio que `/logs`), de modo que el body JSON booleano y la query string producen el mismo resultado. Regresión cubierta por `dev/test/parse_boolean_flag_test.js`.
 
 ---
 

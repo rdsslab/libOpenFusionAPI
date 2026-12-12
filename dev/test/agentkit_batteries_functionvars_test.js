@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { listFunctionsVars } from "../../src/lib/server/functionVars.js";
+
+// Contrato del sandbox JS: la fabrica "baterias incluidas" y los helpers de
+// video de @rdsslab/agentkit viven fuera del nucleo del paquete, asi que NO
+// aparecen en Object.keys(agentKit). functionVars debe exponerlos como
+// variables propias para que los endpoints JS puedan usarlos sin importar.
+async function main() {
+  const fns = listFunctionsVars({ headers: {} }, { openfusionapi: {} }, "dev");
+
+  const agentKit = fns.agentKit.fn;
+  assert.ok(agentKit, "agentKit namespace must be exposed");
+  assert.equal(Object.hasOwn(agentKit, "createBatteriesAgent"), false, "off-core helper must not be in the agentKit namespace");
+  assert.equal(Object.hasOwn(agentKit, "createVideoFrameExtractor"), false, "off-core helper must not be in the agentKit namespace");
+
+  for (const name of [
+    "createBatteriesAgent",
+    "createBatteriesTools",
+    "createVideoFrameExtractor",
+    "prepareVideoAttachments",
+  ]) {
+    assert.equal(typeof fns[name]?.fn, "function", `${name} must be exposed as a function in handler context`);
+  }
+
+  // Defaults: four no-config tools registered, opt-in tools not registered.
+  const tools = fns.createBatteriesTools.fn();
+  assert.deepEqual(
+    tools.map((tool) => tool.name).sort(),
+    ["calculator", "create_file", "fetch_page", "web_search"],
+    "default batteries must register the four no-config tools",
+  );
+
+  // `true` on a tool that needs external config must fail fast instead of
+  // silently registering a broken tool.
+  assert.throws(
+    () => fns.createBatteriesTools.fn({ runCommand: true }),
+    /runCommand: requiere configuración/,
+    "runCommand:true must throw because it needs an explicit allowlist",
+  );
+
+  // The agent factory returns the createAgent contract.
+  const provider = {
+    model: "fake-model",
+    chat: async () => ({ text: "", toolCalls: [] }),
+    capabilities: () => ({ vision: "unsupported" }),
+  };
+  const agent = fns.createBatteriesAgent.fn({ provider, webSearch: false });
+  assert.equal(typeof agent.createSession, "function", "createBatteriesAgent must return createAgent's shape");
+
+  // Video helper: injectable implementation so the test does not need FFmpeg.
+  const extractor = fns.createVideoFrameExtractor.fn({
+    maxFrames: 1,
+    implementation: async () => ({
+      durationSec: 2,
+      frames: [{ index: 0, timestampMs: 500, bytes: Buffer.from([1, 2, 3]), mimeType: "image/jpeg" }],
+      hasAudio: false,
+    }),
+  });
+  assert.equal(extractor.strategy, "frames");
+
+  const extracted = await extractor.extractFrames({ data: Buffer.from([0]), mimeType: "video/mp4" });
+  const prepared = fns.prepareVideoAttachments.fn(extracted, { label: "clip.mp4" });
+  assert.equal(prepared.attachments.length, 1);
+  assert.equal(prepared.attachments[0].kind, "image");
+  assert.match(prepared.contextText, /clip\.mp4/);
+  assert.match(prepared.contextText, /AUDIO WAS NOT ANALYZED/);
+
+  console.log(JSON.stringify({
+    ok: true,
+    checks: {
+      namespaceIsolation: true,
+      exposed: ["createBatteriesAgent", "createBatteriesTools", "createVideoFrameExtractor", "prepareVideoAttachments"],
+      defaultTools: tools.map((tool) => tool.name).sort(),
+      videoStrategy: extractor.strategy,
+      attachments: prepared.attachments.length,
+    },
+  }, null, 2));
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

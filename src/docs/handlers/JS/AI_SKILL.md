@@ -120,6 +120,56 @@ $_RETURN_DATA_ = {
 };
 ```
 
+### `createBatteriesAgent` / `createBatteriesTools` (ready-made tool set)
+
+Both live in `@rdsslab/agentkit/tools/batteries.js`, **outside the package core**, so they are
+not in `Object.keys(agentKit)`. The sandbox exposes them as standalone variables:
+
+- `createBatteriesAgent({ provider, ...toolConfig, ...agentOptions })` returns the same object as
+  `agentKit.createAgent`; call `agent.createSession()` to obtain a session with `send()`.
+- `createBatteriesTools({ ...toolConfig })` returns only the tool array for `createAgent`/`createRuntime`.
+
+Default tool config:
+
+| Option | Default | Notes |
+|---|---|---|
+| `calculator` | enabled | Exact BigInt arithmetic. |
+| `webSearch` | enabled | Web search; pass an options object (e.g. SearXNG `baseUrl`) or `false`. |
+| `fetchPage` | enabled | Reads a public URL with the SSRF guard. |
+| `createFile` | enabled | Creates artifacts with the core contract. |
+| `runCommand` | **disabled** | Requires `{ allowedBinaries: [...] }`; `true` throws. |
+| `transcribeAudio` | **disabled** | Requires `{ baseUrl, ... }` or `{ transcriber }`. |
+| `speak` | **disabled** | Requires `{ baseUrl, ... }` or `{ speaker }`. |
+| `extraTools` / `tools` | `[]` | Extra tool definitions, appended. |
+| `agentOptions` | — | `limits`, `clarification`, `onEvent`, `permissions`, etc. |
+
+`true` enables with defaults, `false`/`null` disables (the tool is not registered and the model
+never sees it), and an object is forwarded to that tool's factory.
+
+```javascript
+const agent = createBatteriesAgent({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  webSearch: false,
+  limits: { maxRounds: 4 },
+});
+const session = agent.createSession({ system: "Answer briefly." });
+$_RETURN_DATA_ = await session.send({ text: "What is 2 + 2?" });
+```
+
+### Image / video helpers
+
+- `createVideoFrameExtractor(options)` — extracts a bounded set of JPEG frames with FFmpeg
+  (`maxFrames` 6, `maxDurationSec` 60, `width` 512) for models that accept images but not video.
+- `prepareVideoAttachments(extracted, { label })` — converts the extraction result into
+  `{ attachments, contextText }`; send both with `session.send({ text, attachments })`.
+- Both come from `@rdsslab/agentkit/tools/media/frames/index.js`, **not** from `agentKit`.
+- Honest contract: the strategy is `frames` (or `frames+stt` with an injected `transcriber`);
+  never claim native video understanding. If the model lacks vision, the core drops the images
+  with a `CAPABILITY_UNSUPPORTED` warning.
+- **There is no dedicated image-generation/image-analysis helper** in the installed package.
+  `createImageFromHTML` (already in the sandbox) renders HTML/URL to an image buffer; use
+  `ffmpeg`/`ffprobe` or the media helpers for video.
+
 ---
 
 # Shared Application Variables Skill
