@@ -1,5 +1,10 @@
 // @ts-ignore
 import uFetch from "@rdsslab/uFetch";
+import { default_port } from "../server/utils_path.js";
+import {
+  sanitizeForwardedHeaders,
+  isInternalDestination,
+} from "./forwardedHeaders.js";
 import {
   getAppVarContext,
   getHandlerExecutionContext,
@@ -37,21 +42,10 @@ export const fetchFunction = async (context) => {
      * ------------------------------*/
     // console.log('-------> Fetch Function');
     //   console.log('custom_data-------> ', method.custom_data);
-    const forwardedHeaders = { ...request.headers };
-    try {
-      if (forwardedHeaders.host) {
-        delete forwardedHeaders.host;
-      }
-
-      if (forwardedHeaders.origin) {
-        delete forwardedHeaders.origin;
-      }
-    } catch (error) {}
-
-    delete forwardedHeaders["content-length"];
-    delete forwardedHeaders["host"];
-    delete forwardedHeaders["connection"];
-    delete forwardedHeaders["x-forwarded-for"];
+    // Se reenvía la petición, no las credenciales del llamador: `authorization`
+    // y `cookie` (el JWT de sesión) iban tal cual al destino. Ver
+    // forwardedHeaders.js para la lista y el motivo de cada familia.
+    const forwardedHeaders = sanitizeForwardedHeaders(request.headers);
 
     // Explicitly preserve the distributed trace ID for outbound calls
     const traceId = request.headers["ofapi-trace-id"];
@@ -59,10 +53,11 @@ export const fetchFunction = async (context) => {
       forwardedHeaders["ofapi-trace-id"] = traceId;
     }
 
-    // Propagar token de aborto (Fase 2)
+    // Token de aborto (Fase 2): solo viaja a un destino interno. Es un token de
+    // la plataforma; mandarlo a un tercero lo entregaría.
     const abortToken = request.headers?.['x-ofapi-abort-token'];
-    if (abortToken) {
-      forwardedHeaders["x-ofapi-abort-token"] = abortToken;
+    if (abortToken && isInternalDestination(url, { port: default_port })) {
+      forwardedHeaders['x-ofapi-abort-token'] = abortToken;
     }
 
     /** ------------------------------

@@ -17,7 +17,7 @@ Agent note:
 
 When an endpoint is configured with the **FETCH** handler:
 1.  **Request forwarding**: The incoming HTTP method (GET, POST, PUT, etc.), query parameters, and body are forwarded to the target URL.
-2.  **Header Sanitization**: Incoming headers are forwarded, except for hop-by-hop headers like `content-length`, `host`, `connection`, and `x-forwarded-for` to prevent conflicts.
+2.  **Header Sanitization**: Incoming headers are forwarded **minus credentials**: `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, `X-Api-Key` and the internal abort token are never sent to the destination — the JWT of the caller is not the destination's credential. Hop-by-hop/routing headers (`content-length`, `host`, `connection`, `x-forwarded-for`, …) and the browser `sec-*` hints are dropped too. `ofapi-trace-id` **is** forwarded on purpose: it is a correlation id, not a credential. The internal abort token only travels when the destination is the platform itself (loopback, same port). Full list: `src/lib/handler/forwardedHeaders.js`.
 3.  **Response Handling**: The handler automatically detects the upstream content type (JSON, Text, XML, or Binary/Image) and processes it accordingly.
 4.  **Response Forwarding**: Key upstream headers (`content-type`, `etag`, `cache-control`, etc.) are passed back to the client.
 

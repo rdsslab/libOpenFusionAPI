@@ -439,6 +439,14 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: las cabeceras que se reenvían a un destino externo. El handler
+        // FETCH copiaba request.headers tal cual, así que Authorization y Cookie
+        // (el JWT de sesión) acababan en manos de un tercero.
+        label: "forwarded_headers_test.js",
+        command: "node",
+        args: ["forwarded_headers_test.js"],
+      },
+      {
         // Puro: la clave de caché de respuestas. Era hash({body, query, url_key}):
         // ignoraba quién llamaba y el método, así que dos cuentas compartían
         // entrada (fuga de respuesta) y un POST cacheado no ejecutaba la escritura.
