@@ -2,7 +2,7 @@
 
 ## Quick commands (verified in this repo)
 
-- Version: `16.3.0` (see `CHANGELOG.md`; `16.0.0` was the breaking JS-handler API change)
+- Version: `16.4.0` (see `CHANGELOG.md`; `16.0.0` was the breaking JS-handler API change)
 - Build / syntax check: `node --check src/lib/handler/hive-worker.js && node --check src/lib/handler/hiveDriver.js`
 - Full handler docs: `npm run docs:handlers` (rebuilds `docs/index` and validates handler docs)
 - Version bump script: `npm run set_version`
@@ -10,7 +10,7 @@
 
 ## What changed recently (agent-critical)
 
-- **JS handler – AgentKit helpers**: `src/lib/server/functionVars.js` exposes `agentKit` (namespace of `@rdsslab/agentkit`, now 1.5.0) plus the off-core helpers `createBatteriesAgent`, `createBatteriesTools` (`tools/batteries.js`), `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0), `createMcpTools` (**`tools/mcp/index.js`, since AgentKit 1.4.0**: maps an MCP server —the platform's own gateway `/api/{app}/mcp/server/{env}` included— onto core tools; returns `{tools, warnings, serverInfo, close}` and always needs `close()`) and `createVideoFrameExtractor`, `prepareVideoAttachments` (`tools/media/frames/index.js`). They are **not** in `Object.keys(agentKit)` because they live outside the package core. Since 1.5.0 `limits: "auto"` derives timeouts from the model/host (`agentKit.suggestLimits`, `suggestLimitsForOllamaModel`, `detectHostHints`).
+- **JS handler – AgentKit helpers**: `src/lib/server/functionVars.js` exposes `agentKit` (namespace of `@rdsslab/agentkit`, now 1.5.0) plus the off-core helpers `createBatteriesAgent`, `createBatteriesTools` (`tools/batteries.js`), `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0), `createMcpTools` (**`tools/mcp/index.js`, since AgentKit 1.4.0**: maps an MCP server —the platform's own gateway `/api/{app}/mcp/server/{env}` included— onto core tools; returns `{tools, warnings, serverInfo, close}` and always needs `close()`) and `createVideoFrameExtractor`, `prepareVideoAttachments` (`tools/media/frames/index.js`). They are **not** in `Object.keys(agentKit)` because they live outside the package core. Since 1.5.0 `compose/batteries-runtime.js` also exports `autoLimitsFromProvider` and `createBatteriesRuntimeAsync`, both exposed in the sandbox: **`limits: "auto"` resolves synchronously**, so a provider without prior detection falls back to the safe-default profile (360 s); only `createBatteriesRuntimeAsync` refreshes the real Ollama capabilities first (best-effort, never throws) and gets model-derived numbers. Other sizing helpers live in the namespace: `agentKit.suggestLimits`, `suggestLimitsForOllamaModel`, `detectHostHints`.
 - JS handler docs are generated: edit `functionVars.js`, then run `npm run docs:js-api`; never hand-edit `src/docs/handlers/JS/libraries/*.md` (the directory is wiped on regeneration).
 - Agent-facing JS contract: `src/docs/handlers/JS/AI_SKILL.md`; human guide: `src/docs/handlers/JS/README.md`.
 - `HIVE_DRIVER` (label `HIVE-DRIVER`) is an independent handler, not `SQL_DRIVER`.

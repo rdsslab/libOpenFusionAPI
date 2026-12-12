@@ -22,6 +22,19 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.4.0] - 2026-12-12
+
+### Added
+
+- **JS Handler – timeouts automáticos completos en el sandbox (`createBatteriesRuntimeAsync`, `autoLimitsFromProvider`)**: `functionVars` expone los dos helpers que `compose/batteries-runtime.js` de `@rdsslab/agentkit` 1.5.0 exporta y que el namespace del sandbox no incluía (solo llegaban `createBatteriesRuntime`/`createBatteriesTools`/`createBatteriesAgent`). `autoLimitsFromProvider(provider)` deriva **síncronamente** los límites de lo que el provider ya sabe en memoria (`modelInfo()`/`capabilities()` + `detectHostHints()`): sin detección previa devuelve el perfil conservador safe-default (360 s en esta clase de host), con un 4B/32k devuelve 600 s. `createBatteriesRuntimeAsync(options)` es el auto **completo**: refresca primero las capacidades reales de Ollama (tamaño del modelo y ventana de contexto, *best-effort*, nunca lanza) y **después** resuelve `limits: "auto"`, devolviendo una promesa del runtime.
+- **Contrato honesto sobre `limits: "auto"`**: se documenta que en `createBatteriesAgent`/`createBatteriesRuntime` se resuelve **en el constructor** y por tanto no ve la detección que el núcleo hace de forma perezosa en el primer turno de la sesión (medido: provider recién construido → `timeoutMs: 360000`; provider detectado 4B/32k → `600000`; endpoint caído → cae a safe-default sin lanzar). Helpers de dimensionado también en el namespace: `agentKit.suggestLimits`, `agentKit.suggestLimitsForOllamaModel`, `agentKit.detectHostHints`.
+
+### Changed
+
+- Prueba `dev/test/agentkit_batteries_functionvars_test.js` ampliada: exposición de los dos helpers, alineación `timeoutMs`/`providerTimeoutMs`, perfil derivado por tamaño (4B/32k → 600 s) y `createBatteriesRuntimeAsync` con una detección que falla (no lanza, devuelve runtime utilizable).
+
+---
+
 ## [16.3.0] - 2026-12-12
 
 ### Added

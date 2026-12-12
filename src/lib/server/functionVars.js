@@ -16,6 +16,16 @@ import {
 // subpath con un helper inexistente, ESM rompe TODO el módulo (no solo esa
 // variable), así que la ruta debe ser la correcta en la versión instalada.
 import { createBatteriesRuntime } from "@rdsslab/agentkit/compose/batteries-runtime.js";
+// Mismo módulo: `autoLimitsFromProvider` deriva (SÍNCRONO, desde memoria) los
+// límites de tiempo de lo que el provider ya sabe, y `createBatteriesRuntimeAsync`
+// refresca antes las capacidades del provider (Ollama: tamaño real y ventana de
+// contexto) para que el "auto" sea completo. Sin esta segunda, el auto se resuelve
+// en el constructor y por tanto NO ve la detección que el núcleo hace en el
+// primer turno: se quedaría en el perfil safe-default.
+import {
+  autoLimitsFromProvider,
+  createBatteriesRuntimeAsync,
+} from "@rdsslab/agentkit/compose/batteries-runtime.js";
 // Puente MCP de AgentKit 1.4.0 (tools/mcp/, fuera del núcleo): expone las tools
 // de un servidor MCP —remoto por Streamable HTTP o local por stdio— como tools
 // nativas del core. Depende de @modelcontextprotocol/sdk (dependencia del propio
@@ -1954,7 +1964,7 @@ $_RETURN_DATA_ = Object.keys(agentKit);
         },
         {
           name: "agentOptions",
-          description: "Remaining `createAgent` options: `limits`, `clarification`, `onEvent`, `onPermissionAsk`, `permissions`, `summarizer`, `context`. `limits: \"auto\"` (AgentKit >= 1.5.0) derives the timeouts from the model/host the provider already knows.",
+          description: "Remaining `createAgent` options: `limits`, `clarification`, `onEvent`, `onPermissionAsk`, `permissions`, `summarizer`, `context`. `limits: \"auto\"` (AgentKit >= 1.5.0) resolves synchronously from what the provider already knows in memory; for full auto, derive it first with `autoLimitsFromProvider` after `await provider.refreshCapabilities()`.",
           required: false,
           type: "object",
           default: null,
@@ -2065,7 +2075,7 @@ $_RETURN_DATA_ = envelope;
         },
         {
           name: "runtimeOptions",
-          description: "Remaining `createRuntime` options: `store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc. `limits: \"auto\"` (AgentKit >= 1.5.0) derives the timeouts from the model/host the provider already knows.",
+          description: "Remaining `createRuntime` options: `store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc. `limits: \"auto\"` (AgentKit >= 1.5.0) resolves **synchronously** from what the provider already knows in memory; use `createBatteriesRuntimeAsync` for full auto.",
           required: false,
           type: "object",
           default: null,
@@ -2080,6 +2090,90 @@ const runtime = createBatteriesRuntime({
   provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
   webSearch: false,
   system: "Answer briefly.",
+});
+
+const envelope = await runtime.send({
+  scopeId: "telegram:chat-42",
+  text: "What is 2 + 2?",
+});
+
+$_RETURN_DATA_ = envelope;
+      `
+    },
+
+    autoLimitsFromProvider: {
+      fn: request && reply ? autoLimitsFromProvider : undefined,
+      description: "Derives the turn timeouts (and provider-call deadline) from what the provider already knows in memory: model size, context window and host hints. Returns an object ready to pass as `limits`.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/compose/batteries-runtime.js` (same module as `createBatteriesRuntime`; outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "**Synchronous and memory-only**: it reads `provider.modelInfo()` and `provider.capabilities()`. An Ollama provider freshly built has not detected anything yet (`modelInfo()` returns nulls), so this returns the conservative safe-default profile (360 s on this host class) instead of the model's real profile.",
+        "Equivalent to `agentKit.suggestLimits({ parameterSizeB, contextLength, capabilities, host }).limits`, so it needs no network call.",
+        "To inspect what it would resolve, run it and return the value: the numbers (timeoutMs, providerTimeoutMs, maxRounds, ...) are the ones the agent will actually run with.",
+      ],
+      agentGuidance: [
+        "Use it to log or adapt to the limits that will be applied (`limits: autoLimitsFromProvider(provider)`), or to pass explicit values with full knowledge instead of copying numbers.",
+        "Do not expect model-derived numbers here unless capabilities were already detected: for that, use `createBatteriesRuntimeAsync` or call `await provider.refreshCapabilities()` first.",
+      ],
+      params: [
+        {
+          name: "provider",
+          description: "AgentKit provider instance, e.g. `agentKit.createOllamaProvider({ model: 'qwen3.5:4b' })`.",
+          required: true,
+          type: "object",
+          default: null,
+        },
+      ],
+      return: {
+        type: "object",
+        description: "Limits object (`timeoutMs`, `providerTimeoutMs`, `maxRounds`, ...) suitable for the `limits` option of `createBatteriesAgent`, `createBatteriesRuntime` or `createAgent`.",
+      },
+      example: `
+const provider = agentKit.createOllamaProvider({ model: "qwen3.5:4b" });
+const limits = autoLimitsFromProvider(provider); // sync: sin deteccion previa = perfil safe-default
+
+const runtime = createBatteriesRuntime({
+  provider,
+  limits,
+  webSearch: false,
+});
+
+$_RETURN_DATA_ = { limits };
+      `
+    },
+
+    createBatteriesRuntimeAsync: {
+      fn: request && reply ? createBatteriesRuntimeAsync : undefined,
+      description: "Same as `createBatteriesRuntime` but with `limits: \"auto\"` fully applied: it first refreshes the provider's real capabilities (Ollama: model size and context window, best-effort) and then resolves the timeouts from the detected profile. Returns a Promise of the runtime.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/compose/batteries-runtime.js` (outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "It exists because `createBatteriesRuntime` resolves `limits: \"auto\"` synchronously, in its constructor: it cannot see the detection the core performs lazily on the first turn of a session. This variant refreshes BEFORE resolving, so the numbers match the real model (e.g. a 4B model on a CPU-only host gets 600 s) instead of the safe-default profile.",
+        "The refresh is best-effort: if the Ollama endpoint is down or the provider cannot refresh, it falls back to the safe-default profile and **never throws**.",
+        "With an explicit `limits` object it is exactly equivalent to `createBatteriesRuntime` (no detection runs in that case).",
+      ],
+      agentGuidance: [
+        "Prefer this over `createBatteriesRuntime({ limits: \"auto\" })` when the endpoint should run with limits derived from the model that is actually loaded.",
+        "Keep `await` (it is async) and remember that it does one extra network call to the provider endpoint on the first construction.",
+      ],
+      params: [
+        {
+          name: "options",
+          description: "Same options as `createBatteriesRuntime` (`provider`, tool config, `extraTools`, `runtimeOptions`). `limits: \"auto\"` is the case it adds value to.",
+          required: true,
+          type: "object",
+          default: null,
+        },
+      ],
+      return: {
+        type: "Promise<object>",
+        description: "Promise of the `createRuntime` object (`send`, `getSession`, `deleteScope`, `sweepNow`, `close`, `stats`). `await` it before using it.",
+      },
+      example: `
+const runtime = await createBatteriesRuntimeAsync({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  limits: "auto", // detecta tamaño/ventana reales y deriva los timeouts
+  webSearch: false,
 });
 
 const envelope = await runtime.send({

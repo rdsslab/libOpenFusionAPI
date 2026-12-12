@@ -159,10 +159,21 @@ from the model profile the provider already knows (CPU hosts stay conservative; 
 hang. Helpers for sizing decisions are also in the namespace: `agentKit.suggestLimits`,
 `agentKit.suggestLimitsForOllamaModel` and `agentKit.detectHostHints`.
 
+**Be careful with `"auto"` here: it resolves SYNCHRONOUSLY, in the factory's constructor.** An Ollama
+provider just created has not detected anything (`modelInfo()` returns nulls), so you get the
+conservative safe-default profile (360 s), not the real numbers of the loaded model. The core does
+detect capabilities lazily on the first turn of a session — after that point it is already too late
+for the limits. Two ways to make it complete:
+
 ```javascript
-const runtime = createBatteriesRuntime({
+// (a) inspeccionar/derivar: usa lo que el provider ya sabe, sin red
+const limits = autoLimitsFromProvider(provider);
+
+// (b) auto COMPLETO: refresca las capacidades reales (Ollama) y luego resuelve.
+//     Best-effort: si el endpoint está caído cae a safe-default y NUNCA lanza.
+const runtime = await createBatteriesRuntimeAsync({
   provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
-  limits: "auto", // timeouts derived from the model/host, not invented numbers
+  limits: "auto",
   system: "Answer briefly.",
 });
 ```

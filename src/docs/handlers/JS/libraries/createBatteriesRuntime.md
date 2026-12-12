@@ -30,7 +30,7 @@ Creates an AgentKit runtime already configured with the standard tool set (`calc
 *   `speak` <object> **Optional**. Supertonic local TTS. Requires `{ baseUrl, ... }` or `{ speaker }`.
 *   `extraTools` <array> **Optional**. Default: `[]`. Additional tool definitions created by the caller.
 *   `tools` <array> **Optional**. Default: `[]`. Alias of `extraTools` (both arrays are concatenated).
-*   `runtimeOptions` <object> **Optional**. Remaining `createRuntime` options: `store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc. `limits: "auto"` (AgentKit >= 1.5.0) derives the timeouts from the model/host the provider already knows.
+*   `runtimeOptions` <object> **Optional**. Remaining `createRuntime` options: `store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc. `limits: "auto"` (AgentKit >= 1.5.0) resolves **synchronously** from what the provider already knows in memory; use `createBatteriesRuntimeAsync` for full auto.
 
 *   Returns: <object> Runtime object returned by `createRuntime`, with `send()`, `getSession()`, `deleteScope()`, `sweepNow()`, `stats()`, `close()`, etc.
 

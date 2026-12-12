@@ -55,6 +55,40 @@ async function main() {
   }
   await runtime.close();
 
+  // Límites "auto": la variante SYNC solo ve lo que el provider ya sabe en
+  // memoria (safe-default sin detección), mientras que la async refresca antes
+  // las capacidades reales (best-effort: un endpoint caído nunca lanza).
+  for (const name of ["autoLimitsFromProvider", "createBatteriesRuntimeAsync"]) {
+    assert.equal(typeof fns[name]?.fn, "function", `${name} must be exposed as a function in handler context`);
+  }
+
+  const safeLimits = fns.autoLimitsFromProvider.fn(provider);
+  assert.equal(safeLimits.timeoutMs, safeLimits.providerTimeoutMs, "el deadline del turno y de la llamada quedan alineados");
+  assert.ok(Number.isInteger(safeLimits.timeoutMs) && safeLimits.timeoutMs >= 30000, "autoLimitsFromProvider devuelve un timeout entero razonable");
+
+  const detectedProvider = {
+    model: "fake-4b",
+    chat: async () => ({ text: "", toolCalls: [] }),
+    capabilities: () => ({ vision: "unsupported", toolCalling: "supported", contextWindow: { value: 32768 } }),
+    modelInfo: () => ({ parameterSizeB: 4, contextLength: 32768, family: "fake" }),
+    refreshCapabilities: async () => {},
+  };
+  assert.equal(fns.autoLimitsFromProvider.fn(detectedProvider).timeoutMs, 600000, "un 4B en host CPU-only deriva 600 s");
+
+  // Async con detección que FALLA: cae a safe-default y no lanza.
+  const brokenProvider = {
+    ...detectedProvider,
+    modelInfo: () => ({ parameterSize: null, parameterSizeB: null, family: null, contextLength: null }),
+    refreshCapabilities: async () => { throw new Error("ollama down"); },
+  };
+  const autoRuntime = await fns.createBatteriesRuntimeAsync.fn({
+    provider: brokenProvider,
+    limits: "auto",
+    webSearch: false,
+  });
+  assert.equal(typeof autoRuntime.send, "function", "createBatteriesRuntimeAsync returns a runtime even when detection fails");
+  await autoRuntime.close();
+
   // Video helper: injectable implementation so the test does not need FFmpeg.
   const extractor = fns.createVideoFrameExtractor.fn({
     maxFrames: 1,
@@ -77,7 +111,10 @@ async function main() {
     ok: true,
     checks: {
       namespaceIsolation: true,
-      exposed: ["createBatteriesAgent", "createBatteriesRuntime", "createBatteriesTools", "createVideoFrameExtractor", "prepareVideoAttachments"],
+      exposed: ["createBatteriesAgent", "createBatteriesRuntime", "createBatteriesTools", "autoLimitsFromProvider", "createBatteriesRuntimeAsync", "createVideoFrameExtractor", "prepareVideoAttachments"],
+      safeLimitsWhenUndetected: fns.autoLimitsFromProvider.fn(provider).timeoutMs,
+      detectedProfile: "4B/32k -> 600s",
+      asyncRuntimeWithFailedDetection: true,
       defaultTools: tools.map((tool) => tool.name).sort(),
       videoStrategy: extractor.strategy,
       attachments: prepared.attachments.length,
