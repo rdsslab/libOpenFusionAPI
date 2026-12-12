@@ -439,6 +439,15 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la política de acceso al token de un bot. `GET /bots?include_token=true`
+        // lo daba a cualquiera con bots:read; ahora es cosa de bots:secrets y el resto
+        // recibe un descriptor (configured + hint), que es lo que la GUI necesita para
+        // editar (pegar uno nuevo) y verificar (estado del runtime).
+        label: "bot_secret_policy_test.js",
+        command: "node",
+        args: ["bot_secret_policy_test.js"],
+      },
+      {
         // Puro: isLocalRequest, que es lo que restringe a loopback las rutas
         // internas de aborto y el receptor de hooks. Antes esas rutas no tenían
         // ningún control: cualquiera leía el estado del cache de tokens.

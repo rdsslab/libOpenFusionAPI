@@ -21,6 +21,32 @@ import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
 } from "../../../../audit/auditService.js";
+import { hasPermission } from "../../../../permissions.js";
+import {
+  maskBotToken,
+  maskBotTokens,
+  maskBotSnapshot,
+} from "../../../../runtime/botSecretPolicy.js";
+
+/**
+ * ¿Puede este llamador ver el token de un bot en claro?
+ *
+ * El permiso es `bots:secrets` (o `as_admin`). No depende del parámetro
+ * `include_token`: eso es lo que pide el cliente, no lo que le autoriza. Sin el
+ * permiso, el token se devuelve enmascarado y el cliente lo sabe por
+ * `token_revealed: false` + el motivo, para que la GUI pueda avisar en lugar de
+ * quedarse en silencio.
+ */
+function botTokenRevealAllowed(params) {
+  const user = params?.request?.openfusionapi?.user;
+  // Un usuario interno viaja como `{admin: {...}}`; una API key como `{apikey: {...}}`.
+  // El ctrl está dentro de `admin`: leerlo de `user.ctrl` daba siempre undefined y
+  // el permiso nunca se concedía.
+  const ctrl = user?.admin?.ctrl || user?.ctrl || null;
+  const environment = params?.request?.openfusionapi?.handler?.params?.environment;
+  const allowed = hasPermission(ctrl, environment, "bots", "secrets");
+  return { allowed, ctrl, environment };
+}
 
 export async function fnGetAllBots(params) {
   let r = { code: 204, data: undefined };
@@ -38,6 +64,21 @@ export async function fnListBots(params) {
   let r = { code: 200, data: undefined };
   try {
     const query = params.request.query || {};
+    const wants = (v) => v === "true" || v === true;
+
+    // El token en claro es cosa de `bots:secrets`, no de `bots:read`.
+    const reveal = botTokenRevealAllowed(params);
+    const includeToken = wants(query.include_token) && reveal.allowed;
+    if (wants(query.include_token) && !reveal.allowed) {
+      await recordAudit(params, {
+        action: AUDIT_ACTIONS.SECRET_REVEAL,
+        entity_type: AUDIT_ENTITY_TYPES.BOT,
+        entity_id: query.idbot || null,
+        status: false,
+        result_code: 200,
+        message: "bot token reveal denied (bots:secrets required); masked",
+      });
+    }
 
     // If idbot is provided, return a single bot (GET /bots?idbot=...).
     //
@@ -46,16 +87,20 @@ export async function fnListBots(params) {
     // hace `findByPk` sin restringir atributos y por tanto devolvía la fila completa: el
     // mismo endpoint entregaba la credencial del bot en el detalle y la ocultaba en la lista.
     if (query.idbot) {
-      const wants = (v) => v === "true" || v === true;
       const bot = await getBotListingById(query.idbot, {
         include_code: wants(query.include_code),
-        include_token: wants(query.include_token),
+        include_token: includeToken,
       });
       if (!bot) {
         r.code = 404;
         r.data = { success: false, error: "Bot not found" };
       } else {
-        r.data = { success: true, data: bot };
+        r.data = {
+          success: true,
+          data: includeToken ? bot : maskBotToken(bot),
+          token_revealed: includeToken,
+          ...(includeToken ? {} : { token_masked_reason: "bots:secrets required" }),
+        };
       }
       return r;
     }
@@ -66,26 +111,29 @@ export async function fnListBots(params) {
       provider,
       enabled,
       include_code,
-      include_token,
       limit,
       offset,
     } = query;
 
+    const bots = await getBotCatalog({
+      idapp,
+      environment,
+      provider,
+      enabled:
+        enabled !== undefined
+          ? enabled === "true" || enabled === true
+          : undefined,
+      include_code: include_code === "true" || include_code === true,
+      include_token: includeToken,
+      limit,
+      offset,
+    });
+
     r.data = {
       success: true,
-      data: await getBotCatalog({
-        idapp,
-        environment,
-        provider,
-        enabled:
-          enabled !== undefined
-            ? enabled === "true" || enabled === true
-            : undefined,
-        include_code: include_code === "true" || include_code === true,
-        include_token: include_token === "true" || include_token === true,
-        limit,
-        offset,
-      }),
+      data: includeToken ? bots : maskBotTokens(bots),
+      token_revealed: includeToken,
+      ...(includeToken ? {} : { token_masked_reason: "bots:secrets required" }),
     };
   } catch (error) {
     console.error("[fnListBots] error:", error);
@@ -100,12 +148,27 @@ export async function fnGetBotData(params) {
   let r = { code: 200, data: undefined };
   try {
     const idbot = params.request.query?.idbot;
-    const bot = await getBotById(idbot);
+    const query = params.request.query || {};
+    const wants = (v) => v === "true" || v === true;
+    const reveal = botTokenRevealAllowed(params);
+    const includeToken = wants(query.include_token) && reveal.allowed;
+    // Antes usaba getBotById, que es un findByPk sin attributes: devolvía la fila
+    // completa, token incluido, sin que nadie lo pidiera. Ahora pasa por la misma
+    // proyección (y la misma política) que el catálogo.
+    const bot = await getBotListingById(idbot, {
+      include_code: wants(query.include_code),
+      include_token: includeToken,
+    });
     if (!bot) {
       r.code = 404;
       r.data = { success: false, error: "Bot not found" };
     } else {
-      r.data = { success: true, data: bot };
+      r.data = {
+        success: true,
+        data: includeToken ? bot : maskBotToken(bot),
+        token_revealed: includeToken,
+        ...(includeToken ? {} : { token_masked_reason: "bots:secrets required" }),
+      };
     }
   } catch (error) {
     console.error("[fnGetBotData] error:", error);
@@ -243,7 +306,9 @@ export async function fnUpsertBot(params) {
     // Un cambio de configuración es una petición implícita de reintento: el hash de
     // config del manager reiniciará el worker, pero solo si el cooldown no lo bloquea.
     if (requestedIdBot) resetBotBackoff(params, requestedIdBot, "config_changed");
-    r.data = { success: true, data: result, created: wasCreated };
+    // El cliente acaba de enviar el token: devolvérselo no aporta nada y lo deja
+    // en el historial de la respuesta.
+    r.data = { success: true, data: maskBotToken(result), created: wasCreated };
     if (warning) r.data.warning = warning;
     if (revived) r.data.info = revived;
 
@@ -396,9 +461,17 @@ export async function fnGetBotBackupByIdBot(params) {
         ? true
         : rawLightweight === true || rawLightweight === "true";
 
-    r.data = lightweight
-      ? await getBotBackupByIdBotLightweight(idbot)
-      : await getBotBackupByIdBot(idbot);
+    const reveal = botTokenRevealAllowed(params);
+    if (lightweight) {
+      r.data = await getBotBackupByIdBotLightweight(idbot);
+    } else {
+      const snapshot = await getBotBackupByIdBot(idbot);
+      // El snapshot completo contiene el token del bot igual que la fila: sin el
+      // permiso sale redactado.
+      r.data = reveal.allowed
+        ? snapshot
+        : { ...maskBotSnapshot(snapshot), token_revealed: false, token_masked_reason: "bots:secrets required" };
+    }
   } catch (error) {
     console.error("[fnGetBotBackupByIdBot] error:", error);
     r.data = { success: false, error: error?.message || String(error) };

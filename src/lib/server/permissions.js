@@ -14,7 +14,13 @@
  * Resource names must match the values stored in endpoint.ctrl.resource.
  */
 
-const VALID_ACTIONS = ["read", "create", "edit", "delete"];
+/**
+ * Acciones válidas en un `ctrl`. Las cuatro primeras son el CRUD que mapea desde
+ * el método HTTP; `secrets` no mapea desde ningún método: autoriza a LEER
+ * credenciales (hoy, el token de un bot) y solo se concede a propósito. Ver
+ * src/lib/server/runtime/botSecretPolicy.js.
+ */
+const VALID_ACTIONS = ["read", "create", "edit", "delete", "secrets"];
 
 const METHOD_TO_ACTION = {
   GET: "read",
@@ -152,7 +158,9 @@ export function fullAccessCtrl() {
     apps: { ...resourceActions },
     appvars: { ...resourceActions },
     appgroups: { ...resourceActions },
-    bots: { ...resourceActions },
+    // `secrets` no es un CRUD: autoriza a LEER credenciales (token del bot).
+    // Ver src/lib/server/runtime/botSecretPolicy.js.
+    bots: { ...resourceActions, secrets: true },
     interval_tasks: { ...resourceActions },
     logs: { read: true },
     settings: { read: true, edit: true },

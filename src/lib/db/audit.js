@@ -32,6 +32,10 @@ export const AUDIT_ACTIONS = Object.freeze({
   DISABLE: "disable",
   RESTORE: "restore",
   BULK_DELETE: "bulk_delete",
+  // No es un CRUD: alguien pidió ver una credencial (p.ej. el token de un bot).
+  // Queda registrado igual que una escritura, que es lo que permite detectar
+  // una extracción desde un rol que solo debería leer.
+  SECRET_REVEAL: "secret_reveal",
 });
 
 /**
