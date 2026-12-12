@@ -20,27 +20,29 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 ## Current Contract Snapshot (High Impact)
 
-- **Verified version in this repository:** `1.2.0`.
+- **Verified version in this repository:** `1.2.1`.
 - `agentKit` is the namespace import of the package core (`import * as agentKit from "@rdsslab/agentkit"`). Only core exports appear there: `createAgent`, `AgentSession`, providers, contracts and runtime utilities.
 - **Off-core helpers are separate sandbox variables**, because they live under `tools/` and are not re-exported by the package index:
 
 | Sandbox variable | Package path | Purpose |
 |---|---|---|
 | `createBatteriesAgent` | `tools/batteries.js` | Creates an agent with the standard tool set already registered. |
+| `createBatteriesRuntime` | `tools/batteries.js` | Creates a runtime (multi-scope `send()`) with the standard tool set registered. |
 | `createBatteriesTools` | `tools/batteries.js` | Returns only the standard tool array for `createAgent`/`createRuntime`. |
 | `createVideoFrameExtractor` | `tools/media/frames/index.js` | Extracts bounded JPEG frames from a video with FFmpeg. |
 | `prepareVideoAttachments` | `tools/media/frames/index.js` | Converts extracted frames into AgentKit image attachments + context text. |
 
-- Default batteries (`createBatteriesTools` / `createBatteriesAgent`): `calculator`, `web_search`, `fetch_page`, `create_file`.
+- Default batteries (`createBatteriesTools` / `createBatteriesAgent` / `createBatteriesRuntime`): `calculator`, `web_search`, `fetch_page`, `create_file`.
 - Opt-in batteries: `runCommand`, `transcribeAudio`, `speak`. They are **not registered** unless an explicit options object is passed; `runCommand: true` throws. `speak`/`transcribeAudio` accept `{ baseUrl, ... }` or a prebuilt `speaker`/`transcriber`.
 - `createBatteriesAgent({ provider, ... })` returns the `createAgent` shape (`{ createSession() }`). Remaining options (`limits`, `clarification`, `onEvent`, `permissions`, `summarizer`, `context`) are forwarded to `createAgent`.
+- `createBatteriesRuntime({ provider, ... })` returns the `createRuntime` shape (`send`, `getSession`, `deleteScope`, `sweepNow`, `close`, `stats`). Scope each conversation with `scopeId` on every `send()`; remaining options (`store`, `queue`, `lifecycle`, `hooks`, `system`, ...) are forwarded to `createRuntime`.
 - Video helpers are honest adapters, not native video analysis: strategy is `frames` (or `frames+stt` with an injected `transcriber`), sampling is uniform and bounded (`maxFrames` 6, `maxDurationSec` 60, `width` 512).
 - **There is no dedicated image-generation or image-analysis helper** in the package. `createImageFromHTML` (already exposed by libOpenFusionAPI) renders HTML/URL to an image buffer.
 
 ## Agent Guidance
 
 - Start with the local handler docs; do not invent exports. Inspect `Object.keys(agentKit)` for the core and read the generated helper pages for the off-core ones.
-- Prefer `createBatteriesAgent` when the endpoint needs a ready-to-run agent with standard tools; use `createBatteriesTools` when you already manage the agent/session.
+- Prefer `createBatteriesAgent` when the endpoint needs a ready-to-run agent with standard tools; use `createBatteriesRuntime` for multi-conversation hosts that need `scopeId` isolation; use `createBatteriesTools` when you already manage the agent/session.
 - Never enable `runCommand`, `transcribeAudio` or `speak` with `true`: they need configuration.
 - For video input, extract frames and send the returned image attachments with `contextText`; never claim native video understanding.
 - Keep the model's vision capability in mind: images are dropped with a `CAPABILITY_UNSUPPORTED` warning when the model cannot see them.
@@ -51,7 +53,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 | Topic | Current Recommendation | Legacy Compatibility | Risk if Ignored |
 |---|---|---|---|
 | Namespace contents | Use only `Object.keys(agentKit)` for core exports | Old sandbox exposed `askAgent`, `AgentSession` wrappers, `askIAWithProviderMCP`, etc. (removed in 16.0.0) | `TypeError` / undefined helpers at runtime |
-| Batteries factory | Use `createBatteriesAgent` / `createBatteriesTools` | Before 1.2.0 the tools had to be wired one by one | Missing tools in the agent silently |
+| Batteries factory | Use `createBatteriesAgent` / `createBatteriesRuntime` / `createBatteriesTools` | Before 1.2.0 the tools had to be wired one by one; `createBatteriesRuntime` was added in 1.2.1 | Missing tools in the agent silently, or `undefined` runtime helper |
 | Opt-in tools | Pass a config object (`{ allowedBinaries }`, `{ baseUrl }`, prebuilt speaker/transcriber) | `true` on those tools is invalid | `TypeError` at agent construction |
 | Video helpers | `createVideoFrameExtractor` + `prepareVideoAttachments` | Old sandbox exposed `extractVideoFrames` / `describeMediaSupport` (removed) | Endpoint migrated to a helper that no longer exists |
 | Images | `createImageFromHTML` for HTML→image; media frames for video | No image-analysis helper exists in the package | Assuming a nonexistent image tool |
@@ -60,7 +62,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 ## Verification Metadata
 
 - Last verified date: 2026-12-12
-- Verified package version in this repository: `@rdsslab/agentkit` 1.2.0 (`98d2c16`)
+- Verified package version in this repository: `@rdsslab/agentkit` 1.2.1 (`9e7cbc8`)
 - Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `tools/batteries.js`, `tools/media/frames/README.md`)
 - Verified by: libOpenFusionAPI maintenance workflow
 

@@ -22,6 +22,14 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.2.0] - 2026-12-12
+
+### Added
+
+- **JS Handler – `createBatteriesRuntime` en el sandbox**: `functionVars` expone también la fábrica de runtime "baterías incluidas" de `@rdsslab/agentkit` (v1.2.1, `tools/batteries.js`). A diferencia de `createBatteriesAgent`, devuelve un runtime de `createRuntime` (`send`, `getSession`, `deleteScope`, `sweepNow`, `close`, `stats`), pensado para hosts multi-conversación (bots de Telegram/Slack) donde cada chat se aísla con `scopeId` en cada `send({ scopeId, text })`. Comparte la configuración de tools con `createBatteriesAgent` (`calculator`, `web_search`, `fetch_page`, `create_file` activos por defecto; `runCommand`/`transcribeAudio`/`speak` solo con configuración explícita) y reenvía el resto de opciones (`store`, `queue`, `lifecycle`, `hooks`, `system`, ...) a `createRuntime`. Como vive fuera del núcleo del paquete, se expone como variable propia y no aparece en `Object.keys(agentKit)`. Documentado para humanos (`src/docs/handlers/JS/README.md`, páginas autogeneradas), para agentes IA (`src/docs/handlers/JS/AI_SKILL.md`) y en la guía de dependencia `src/docs/dependencies/agentkit.md`.
+
+---
+
 ## [16.1.0] - 2026-12-12
 
 ### Added

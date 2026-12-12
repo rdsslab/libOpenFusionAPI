@@ -15,6 +15,7 @@ async function main() {
 
   for (const name of [
     "createBatteriesAgent",
+    "createBatteriesRuntime",
     "createBatteriesTools",
     "createVideoFrameExtractor",
     "prepareVideoAttachments",
@@ -47,6 +48,13 @@ async function main() {
   const agent = fns.createBatteriesAgent.fn({ provider, webSearch: false });
   assert.equal(typeof agent.createSession, "function", "createBatteriesAgent must return createAgent's shape");
 
+  // The runtime factory returns the createRuntime contract (multi-scope host).
+  const runtime = fns.createBatteriesRuntime.fn({ provider, webSearch: false });
+  for (const method of ["send", "getSession", "deleteScope", "sweepNow", "close", "stats"]) {
+    assert.equal(typeof runtime[method], "function", `createBatteriesRuntime must expose ${method}()`);
+  }
+  await runtime.close();
+
   // Video helper: injectable implementation so the test does not need FFmpeg.
   const extractor = fns.createVideoFrameExtractor.fn({
     maxFrames: 1,
@@ -69,7 +77,7 @@ async function main() {
     ok: true,
     checks: {
       namespaceIsolation: true,
-      exposed: ["createBatteriesAgent", "createBatteriesTools", "createVideoFrameExtractor", "prepareVideoAttachments"],
+      exposed: ["createBatteriesAgent", "createBatteriesRuntime", "createBatteriesTools", "createVideoFrameExtractor", "prepareVideoAttachments"],
       defaultTools: tools.map((tool) => tool.name).sort(),
       videoStrategy: extractor.strategy,
       attachments: prepared.attachments.length,

@@ -120,13 +120,15 @@ $_RETURN_DATA_ = {
 };
 ```
 
-### `createBatteriesAgent` / `createBatteriesTools` (ready-made tool set)
+### `createBatteriesAgent` / `createBatteriesRuntime` / `createBatteriesTools` (ready-made tool set)
 
-Both live in `@rdsslab/agentkit/tools/batteries.js`, **outside the package core**, so they are
+All three live in `@rdsslab/agentkit/tools/batteries.js`, **outside the package core**, so they are
 not in `Object.keys(agentKit)`. The sandbox exposes them as standalone variables:
 
 - `createBatteriesAgent({ provider, ...toolConfig, ...agentOptions })` returns the same object as
   `agentKit.createAgent`; call `agent.createSession()` to obtain a session with `send()`.
+- `createBatteriesRuntime({ provider, ...toolConfig, ...runtimeOptions })` returns the same object as
+  `agentKit.createRuntime`; use `await runtime.send({ scopeId, text })` for multi-user/multi-chat hosts.
 - `createBatteriesTools({ ...toolConfig })` returns only the tool array for `createAgent`/`createRuntime`.
 
 Default tool config:
@@ -142,6 +144,7 @@ Default tool config:
 | `speak` | **disabled** | Requires `{ baseUrl, ... }` or `{ speaker }`. |
 | `extraTools` / `tools` | `[]` | Extra tool definitions, appended. |
 | `agentOptions` | — | `limits`, `clarification`, `onEvent`, `permissions`, etc. |
+| `runtimeOptions` | — | Same idea for `createBatteriesRuntime`: `store`, `queue`, `lifecycle`, `hooks`, `system`, etc. |
 
 `true` enables with defaults, `false`/`null` disables (the tool is not registered and the model
 never sees it), and an object is forwarded to that tool's factory.
@@ -154,6 +157,16 @@ const agent = createBatteriesAgent({
 });
 const session = agent.createSession({ system: "Answer briefly." });
 $_RETURN_DATA_ = await session.send({ text: "What is 2 + 2?" });
+```
+
+For a multi-conversation host use the runtime instead and scope each chat with `scopeId`:
+
+```javascript
+const runtime = createBatteriesRuntime({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  system: "Answer briefly.",
+});
+$_RETURN_DATA_ = await runtime.send({ scopeId: "telegram:chat-42", text: "What is 2 + 2?" });
 ```
 
 ### Image / video helpers

@@ -7,6 +7,7 @@ import * as sequelize from "sequelize";
 import * as agentKit from "@rdsslab/agentkit";
 import {
   createBatteriesAgent,
+  createBatteriesRuntime,
   createBatteriesTools,
 } from "@rdsslab/agentkit/tools/batteries.js";
 import {
@@ -1843,7 +1844,7 @@ $_RETURN_DATA_ = {
       web: "https://github.com/rdsslab/libAgentKit",
       notes: [
         "Provides the @rdsslab/agentkit public API as a namespace import (`import * as agentKit from \"@rdsslab/agentkit\"`).",
-        "Helpers that live outside the package core (`tools/...`) are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments`.",
+        "Helpers that live outside the package core (`tools/...`) are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesRuntime`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments`.",
       ],
       agentGuidance: [
         "Inspect `Object.keys(agentKit)` to confirm the available exports for the installed version before relying on a specific API.",
@@ -1960,6 +1961,119 @@ const agent = createBatteriesAgent({
 
 const session = agent.createSession({ system: "Answer briefly." });
 const envelope = await session.send({ text: "What is 2 + 2?" });
+
+$_RETURN_DATA_ = envelope;
+      `
+    },
+
+    createBatteriesRuntime: {
+      fn: request && reply ? createBatteriesRuntime : undefined,
+      description: "Creates an AgentKit runtime already configured with the standard tool set (`calculator`, `web_search`, `fetch_page`, `create_file` by default), for multi-conversation hosts.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/tools/batteries.js` (outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "Returns a runtime (not an Agent): use it for multi-conversation hosts (Telegram/Slack bots) and scope state with `scopeId` on each `send()`.",
+        "Each tool accepts `true` (enable with defaults), `false`/`null` (disable) or an options object forwarded to that tool's factory. `runCommand`, `transcribeAudio` and `speak` are disabled by default and require explicit configuration.",
+        "`runtimeOptions` forwards the remaining `createRuntime` options (`store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc.).",
+      ],
+      agentGuidance: [
+        "Use this for bot/multi-user hosts that need isolated scopes; use `createBatteriesAgent` when a single in-memory session is enough.",
+        "Never pass `true` to `runCommand`, `transcribeAudio` or `speak`: they need explicit configuration and throw a `TypeError` otherwise.",
+      ],
+      params: [
+        {
+          name: "provider",
+          description: "AgentKit provider instance, e.g. `createOllamaProvider({ model: 'qwen3.5:4b' })` or `createOpenAICompatibleProvider({ ... })`.",
+          required: true,
+          type: "object",
+          default: null,
+        },
+        {
+          name: "calculator",
+          description: "Exact BigInt arithmetic tool.",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "webSearch",
+          description: "Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...).",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "fetchPage",
+          description: "Reads a public URL and extracts text (SSRF guard).",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "createFile",
+          description: "Creates file artifacts with the core contract.",
+          required: false,
+          type: "boolean|object",
+          default: true,
+        },
+        {
+          name: "runCommand",
+          description: "Executes allowlisted binaries. Disabled by default; requires an options object such as `{ allowedBinaries: ['ls'] }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "transcribeAudio",
+          description: "Whisper local STT. Requires `{ baseUrl, ... }` or `{ transcriber }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "speak",
+          description: "Supertonic local TTS. Requires `{ baseUrl, ... }` or `{ speaker }`.",
+          required: false,
+          type: "object",
+          default: false,
+        },
+        {
+          name: "extraTools",
+          description: "Additional tool definitions created by the caller.",
+          required: false,
+          type: "array",
+          default: "[]",
+        },
+        {
+          name: "tools",
+          description: "Alias of `extraTools` (both arrays are concatenated).",
+          required: false,
+          type: "array",
+          default: "[]",
+        },
+        {
+          name: "runtimeOptions",
+          description: "Remaining `createRuntime` options: `store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc.",
+          required: false,
+          type: "object",
+          default: null,
+        },
+      ],
+      return: {
+        type: "object",
+        description: "Runtime object returned by `createRuntime`, with `send()`, `getSession()`, `deleteScope()`, `sweepNow()`, `stats()`, `close()`, etc.",
+      },
+      example: `
+const runtime = createBatteriesRuntime({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  webSearch: false,
+  system: "Answer briefly.",
+});
+
+const envelope = await runtime.send({
+  scopeId: "telegram:chat-42",
+  text: "What is 2 + 2?",
+});
 
 $_RETURN_DATA_ = envelope;
       `
