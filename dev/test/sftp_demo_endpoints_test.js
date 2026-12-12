@@ -2,8 +2,8 @@
  * Runner de pruebas para los endpoints SFTP de la app demo.
  *
  * Simula el sandbox real del handler JS: compila el codigo del endpoint con
- * `new Function` (igual que src/lib/server/vm.js) y le inyecta las mismas
- * functionVars que recibe un endpoint JS en produccion.
+ * `new Function` (una prueba local AISLADA, no el runtime: los handlers JS reales
+ * corren en src/lib/server/createFunctionVM.js, con sandbox node:vm).
  */
 import { readFileSync } from "node:fs";
 import { functionsVars } from "../../src/lib/server/functionVars.js";

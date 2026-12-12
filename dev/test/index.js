@@ -440,6 +440,14 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: el runtime no debe usar new Function ni eval. El fichero
+        // `src/lib/server/vm.js` (issue #19) era new Function crudo y estuvo
+        // commiteado sin ningún llamador; se borró y este test lo impide volver.
+        label: "no_eval_test.js",
+        command: "node",
+        args: ["no_eval_test.js"],
+      },
+      {
         // Detector de secretos commiteados. Evita que un token de Telegram o un JWT
         // vuelvan a colarse en el working tree (issue #17).
         label: "secret_scan.js",
