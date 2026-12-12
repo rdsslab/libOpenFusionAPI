@@ -122,8 +122,11 @@ $_RETURN_DATA_ = {
 
 ### `createBatteriesAgent` / `createBatteriesRuntime` / `createBatteriesTools` (ready-made tool set)
 
-All three live in `@rdsslab/agentkit/tools/batteries.js`, **outside the package core**, so they are
-not in `Object.keys(agentKit)`. The sandbox exposes them as standalone variables:
+All three live **outside the package core**, so they are not in `Object.keys(agentKit)`. The sandbox
+exposes them as standalone variables. Since AgentKit 1.3.0 the paths differ:
+`createBatteriesAgent` / `createBatteriesTools` come from `tools/batteries.js`, while
+`createBatteriesRuntime` comes from `compose/batteries-runtime.js` (in 1.2.x all three lived in
+`tools/batteries.js`).
 
 - `createBatteriesAgent({ provider, ...toolConfig, ...agentOptions })` returns the same object as
   `agentKit.createAgent`; call `agent.createSession()` to obtain a session with `send()`.
@@ -145,6 +148,10 @@ Default tool config:
 | `extraTools` / `tools` | `[]` | Extra tool definitions, appended. |
 | `agentOptions` | — | `limits`, `clarification`, `onEvent`, `permissions`, etc. |
 | `runtimeOptions` | — | Same idea for `createBatteriesRuntime`: `store`, `queue`, `lifecycle`, `hooks`, `system`, etc. |
+
+Since AgentKit 1.3.0, an injected `webSearch.search` provider receives the tool context as a second
+argument (`{ scopeId, sessionId, messageId, callId, signal }`), so results can be validated per
+conversation. Providers that ignore that argument keep working unchanged.
 
 `true` enables with defaults, `false`/`null` disables (the tool is not registered and the model
 never sees it), and an object is forwarded to that tool's factory.

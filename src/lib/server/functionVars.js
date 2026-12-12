@@ -7,9 +7,15 @@ import * as sequelize from "sequelize";
 import * as agentKit from "@rdsslab/agentkit";
 import {
   createBatteriesAgent,
-  createBatteriesRuntime,
   createBatteriesTools,
 } from "@rdsslab/agentkit/tools/batteries.js";
+// AgentKit >= 1.3.0 movió createBatteriesRuntime fuera de tools/ (en
+// compose/): la prueba de arquitectura del paquete exige que las tools solo
+// importen src/core o src/contracts, y orquestar src/runtime es papel de un
+// compositor. En 1.2.x vivía en tools/batteries.js; al importar de más de un
+// subpath con un helper inexistente, ESM rompe TODO el módulo (no solo esa
+// variable), así que la ruta debe ser la correcta en la versión instalada.
+import { createBatteriesRuntime } from "@rdsslab/agentkit/compose/batteries-runtime.js";
 import {
   createVideoFrameExtractor,
   prepareVideoAttachments,
@@ -1844,7 +1850,7 @@ $_RETURN_DATA_ = {
       web: "https://github.com/rdsslab/libAgentKit",
       notes: [
         "Provides the @rdsslab/agentkit public API as a namespace import (`import * as agentKit from \"@rdsslab/agentkit\"`).",
-        "Helpers that live outside the package core (`tools/...`) are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesRuntime`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments`.",
+        "Helpers that live outside the package core are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments` (`tools/...`) and `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0).",
       ],
       agentGuidance: [
         "Inspect `Object.keys(agentKit)` to confirm the available exports for the installed version before relying on a specific API.",
@@ -1886,7 +1892,7 @@ $_RETURN_DATA_ = Object.keys(agentKit);
         },
         {
           name: "webSearch",
-          description: "Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...).",
+          description: "Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...). Since AgentKit 1.3.0 an injected `search` also receives the tool context as a second argument (`{scopeId, sessionId, messageId, callId, signal}`), so providers can capture results per conversation.",
           required: false,
           type: "boolean|object",
           default: true,
@@ -1971,7 +1977,7 @@ $_RETURN_DATA_ = envelope;
       description: "Creates an AgentKit runtime already configured with the standard tool set (`calculator`, `web_search`, `fetch_page`, `create_file` by default), for multi-conversation hosts.",
       web: "https://github.com/rdsslab/libAgentKit",
       notes: [
-        "Source: `@rdsslab/agentkit/tools/batteries.js` (outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "Source: `@rdsslab/agentkit/compose/batteries-runtime.js` (outside the package core, so it is not in `Object.keys(agentKit)`). In AgentKit 1.2.x it lived in `tools/batteries.js`; 1.3.0 moved it to `compose/` so that `tools/` only imports `src/core`/`src/contracts` (a missing export on a static import breaks the whole module, not just this variable).",
         "Returns a runtime (not an Agent): use it for multi-conversation hosts (Telegram/Slack bots) and scope state with `scopeId` on each `send()`.",
         "Each tool accepts `true` (enable with defaults), `false`/`null` (disable) or an options object forwarded to that tool's factory. `runCommand`, `transcribeAudio` and `speak` are disabled by default and require explicit configuration.",
         "`runtimeOptions` forwards the remaining `createRuntime` options (`store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc.).",
@@ -1997,7 +2003,7 @@ $_RETURN_DATA_ = envelope;
         },
         {
           name: "webSearch",
-          description: "Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...).",
+          description: "Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...). Since AgentKit 1.3.0 an injected `search` also receives the tool context as a second argument (`{scopeId, sessionId, messageId, callId, signal}`), so providers can capture results per conversation.",
           required: false,
           type: "boolean|object",
           default: true,

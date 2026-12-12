@@ -22,6 +22,19 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.2.1] - 2026-12-12
+
+### Fixed
+
+- **JS Handler – `createBatteriesRuntime` vuelve a importarse (AgentKit 1.3.0)**: la versión `16.2.0` quedaba **rota en el arranque** al actualizar `@rdsslab/agentkit` a 1.3.0. El paquete movió `createBatteriesRuntime` de `tools/batteries.js` a `compose/batteries-runtime.js` (la prueba de arquitectura de AgentKit exige que `tools/` solo importe `src/core`/`src/contracts`; orquestar `src/runtime` es papel de un compositor) y el *named import* inexistente rompía **todo** el módulo `functionVars` con `TypeError: ... does not provide an export named 'createBatteriesRuntime'`, no solo esa variable: caían todos los endpoints JS. Ahora el import apunta a `compose/batteries-runtime.js`, con el motivo documentado en la cabecera del fichero y en `src/docs/dependencies/agentkit.md`.
+- Documentación sincronizada con AgentKit 1.3.0: rutas reales de los helpers fuera del núcleo (`compose/batteries-runtime.js`, `tools/batteries.js`, `tools/media/frames/index.js`), versión verificada `1.3.0` (`4fa28b5`) y nota sobre la interfaz inyectable `search` de `web_search`, que desde 1.3.0 recibe el contexto de tool como segundo argumento (`{scopeId, sessionId, messageId, callId, signal}`) para validar resultados por conversación. Actualizados `src/docs/handlers/JS/README.md`, `AI_SKILL.md`, `src/docs/dependencies/agentkit.md`, `AGENTS.md` y las páginas autogeneradas.
+
+### Changed
+
+- Sin cambios de API en el sandbox: las variables expuestas y sus firmas son las mismas que en 16.2.0.
+
+---
+
 ## [16.2.0] - 2026-12-12
 
 ### Added

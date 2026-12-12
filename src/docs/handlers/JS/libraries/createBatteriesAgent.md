@@ -23,7 +23,7 @@ Creates an AgentKit agent already configured with the standard tool set (`calcul
 
 *   `provider` <object> AgentKit provider instance, e.g. `createOllamaProvider({ model: 'qwen3.5:4b' })` or `createOpenAICompatibleProvider({ ... })`.
 *   `calculator` <boolean|object> **Optional**. Default: `true`. Exact BigInt arithmetic tool.
-*   `webSearch` <boolean|object> **Optional**. Default: `true`. Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...).
+*   `webSearch` <boolean|object> **Optional**. Default: `true`. Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...). Since AgentKit 1.3.0 an injected `search` also receives the tool context as a second argument (`{scopeId, sessionId, messageId, callId, signal}`), so providers can capture results per conversation.
 *   `fetchPage` <boolean|object> **Optional**. Default: `true`. Reads a public URL and extracts text (SSRF guard).
 *   `createFile` <boolean|object> **Optional**. Default: `true`. Creates file artifacts with the core contract.
 *   `runCommand` <object> **Optional**. Executes allowlisted binaries. Disabled by default; requires an options object such as `{ allowedBinaries: ['ls'] }`.

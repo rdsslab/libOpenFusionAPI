@@ -9,7 +9,7 @@ Namespace of @rdsslab/agentkit, exposed as a library for JS handlers.
 **Notes**
 
 - Provides the @rdsslab/agentkit public API as a namespace import (`import * as agentKit from "@rdsslab/agentkit"`).
-- Helpers that live outside the package core (`tools/...`) are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesRuntime`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments`.
+- Helpers that live outside the package core are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments` (`tools/...`) and `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0).
 
 **Agent Guidance**
 

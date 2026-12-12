@@ -8,7 +8,7 @@ Creates an AgentKit runtime already configured with the standard tool set (`calc
 
 **Notes**
 
-- Source: `@rdsslab/agentkit/tools/batteries.js` (outside the package core, so it is not in `Object.keys(agentKit)`).
+- Source: `@rdsslab/agentkit/compose/batteries-runtime.js` (outside the package core, so it is not in `Object.keys(agentKit)`). In AgentKit 1.2.x it lived in `tools/batteries.js`; 1.3.0 moved it to `compose/` so that `tools/` only imports `src/core`/`src/contracts` (a missing export on a static import breaks the whole module, not just this variable).
 - Returns a runtime (not an Agent): use it for multi-conversation hosts (Telegram/Slack bots) and scope state with `scopeId` on each `send()`.
 - Each tool accepts `true` (enable with defaults), `false`/`null` (disable) or an options object forwarded to that tool's factory. `runCommand`, `transcribeAudio` and `speak` are disabled by default and require explicit configuration.
 - `runtimeOptions` forwards the remaining `createRuntime` options (`store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc.).
@@ -22,7 +22,7 @@ Creates an AgentKit runtime already configured with the standard tool set (`calc
 
 *   `provider` <object> AgentKit provider instance, e.g. `createOllamaProvider({ model: 'qwen3.5:4b' })` or `createOpenAICompatibleProvider({ ... })`.
 *   `calculator` <boolean|object> **Optional**. Default: `true`. Exact BigInt arithmetic tool.
-*   `webSearch` <boolean|object> **Optional**. Default: `true`. Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...).
+*   `webSearch` <boolean|object> **Optional**. Default: `true`. Web search tool; pass `false` to disable or an options object (`search`, SearXNG `baseUrl`, ...). Since AgentKit 1.3.0 an injected `search` also receives the tool context as a second argument (`{scopeId, sessionId, messageId, callId, signal}`), so providers can capture results per conversation.
 *   `fetchPage` <boolean|object> **Optional**. Default: `true`. Reads a public URL and extracts text (SSRF guard).
 *   `createFile` <boolean|object> **Optional**. Default: `true`. Creates file artifacts with the core contract.
 *   `runCommand` <object> **Optional**. Executes allowlisted binaries. Disabled by default; requires an options object such as `{ allowedBinaries: ['ls'] }`.
