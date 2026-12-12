@@ -1,4 +1,5 @@
 import { getUserPasswordTokenFromRequest } from "../../../../auth.js";
+import { buildSessionCookieOptions } from "../../../../runtime/sessionCookiePolicy.js";
 import {
   createUser,
   login,
@@ -143,11 +144,6 @@ export async function fnLogin(params) {
   try {
     let auth_data = getUserPasswordTokenFromRequest(params.request);
     attemptedUsername = auth_data.Basic.username;
-    const xForwardedProto = params?.request?.headers?.["x-forwarded-proto"];
-    const isHttpsRequest =
-      params?.request?.protocol === "https" ||
-      (typeof xForwardedProto === "string" && xForwardedProto.includes("https"));
-
     let user = await login(auth_data.Basic.username, auth_data.Basic.password);
 
     if (user.login) {
@@ -155,13 +151,15 @@ export async function fnLogin(params) {
       let aut = `Bearer ${user.token}`;
       params.reply.header("Authorization", aut);
 
-      params.reply.setCookie("OFAPI_TOKEN", user.token, {
-        path: "/",
-        httpOnly: true,
-        secure: isHttpsRequest,
-        sameSite: "Lax",
-        maxAge: user.exp_seconds || 3600,
-      });
+      // Política compartida en runtime/sessionCookiePolicy.js: HttpOnly siempre,
+      // SameSite=Strict por defecto y Secure forzado. El "secure solo si la
+      // petición era https" de antes dejaba la cookie en claro en despliegues
+      // sin TLS.
+      params.reply.setCookie(
+        "OFAPI_TOKEN",
+        user.token,
+        buildSessionCookieOptions(params.request, { maxAge: user.exp_seconds || 3600 }),
+      );
 
       r.data = user;
       r.code = 200;

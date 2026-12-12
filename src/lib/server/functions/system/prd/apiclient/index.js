@@ -1,4 +1,5 @@
 import { getSystemToken, getUserPasswordTokenFromRequest } from "../../../../auth.js";
+import { buildSessionCookieOptions } from "../../../../runtime/sessionCookiePolicy.js";
 import { GenToken } from "../../../../functionVars.js";
 import { GetSystemPaths } from "../../../../utils_path.js";
 import uFetch from "@rdsslab/uFetch";
@@ -189,11 +190,6 @@ export async function fnLoginApiClient(params) {
     });
     return r;
   }
-  const xForwardedProto = params?.request?.headers?.["x-forwarded-proto"];
-  const isHttpsRequest =
-    params?.request?.protocol === "https" ||
-    (typeof xForwardedProto === "string" && xForwardedProto.includes("https"));
-
   try {
     let data = await loginApiClient(username, password);
 
@@ -201,13 +197,12 @@ export async function fnLoginApiClient(params) {
       let aut = `Bearer ${data.token}`;
       params.reply.header("Authorization", aut);
 
-      params.reply.setCookie("OFAPI_TOKEN", data.token, {
-        path: "/",
-        httpOnly: true,
-        secure: isHttpsRequest,
-        sameSite: "Lax",
-        maxAge: data.exp_seconds || 3600,
-      });
+      // Misma política de cookie de sesión que el login de usuario.
+      params.reply.setCookie(
+        "OFAPI_TOKEN",
+        data.token,
+        buildSessionCookieOptions(params.request, { maxAge: data.exp_seconds || 3600 }),
+      );
 
       r.data = data;
       r.code = 200;

@@ -61,6 +61,7 @@ import {
 } from "./server/utils.js";
 import { getSystemToken } from "./server/auth.js";
 import { AuthService } from "./server/auth_service.js";
+import { cookieSecurityWarning } from "./server/runtime/sessionCookiePolicy.js";
 
 import { validateSchemaMessageWebSocket } from "./server/schemas/index.js";
 
@@ -359,6 +360,11 @@ export default class ServerAPI extends EventEmitter {
         "[security] CORS: sin CORS_ALLOWED_ORIGINS se DENIEGA cualquier origen cruzado. " +
           "Si una consola (GUI) llama a la API desde el navegador, añade su origen a la lista."
       );
+    }
+
+    const cookieWarning = cookieSecurityWarning();
+    if (cookieWarning) {
+      console.warn(cookieWarning);
     }
 
     await registerCorePlugins({

@@ -440,6 +440,14 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la política de la cookie de sesión. Se emitía con SameSite=Lax y
+        // Secure solo si la petición era HTTPS; ahora es HttpOnly + SameSite=Strict
+        // + Secure forzado, con override documentado.
+        label: "session_cookie_policy_test.js",
+        command: "node",
+        args: ["session_cookie_policy_test.js"],
+      },
+      {
         // Puro: el runtime no debe usar new Function ni eval. El fichero
         // `src/lib/server/vm.js` (issue #19) era new Function crudo y estuvo
         // commiteado sin ningún llamador; se borró y este test lo impide volver.
