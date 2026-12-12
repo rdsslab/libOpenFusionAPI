@@ -26,7 +26,8 @@
     "test:exception-payload": "node ./dev/test/exception_payload_test.js",
     "test:all": "node ./dev/test/index.js",
     "reinstall": "rm -rf node_modules package-lock.json && npm install",
-    "test:secrets": "node ./dev/test/secret_scan.js"
+    "test:secrets": "node ./dev/test/secret_scan.js",
+    "test:no-eval": "node ./dev/test/no_eval_test.js"
   },
   "type": "module",
   "repository": {
