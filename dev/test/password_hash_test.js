@@ -41,7 +41,7 @@ function test(name, fn) {
   }
 }
 
-const PWD = "Adm1n@0penFusion!";
+const PWD = "contrasena-de-prueba-local-2026!";
 
 test("el hash tiene el formato PBKDF2 con sal", () => {
   const hash = EncryptPwd(PWD);

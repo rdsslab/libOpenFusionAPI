@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { HARNESS_TEST_PASSWORD } from "./known_leaked_secrets.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TEST_BASE_URL, basicAuthHeader } from "./test_credentials.js";
@@ -79,7 +80,7 @@ async function ensureServer() {
       // suites necesitan credenciales conocidas, así que se las da el entorno.
       // OFAPI_ENFORCE_CHANGE_PASSWORD=false evita el paso extra del cambio
       // obligatorio, que aquí solo estorba.
-      OFAPI_ADMIN_PASSWORD: process.env.OFAPI_ADMIN_PASSWORD || "Adm1n@0penFusion!",
+      OFAPI_ADMIN_PASSWORD: process.env.OFAPI_ADMIN_PASSWORD || HARNESS_TEST_PASSWORD,
       OFAPI_ENFORCE_CHANGE_PASSWORD: process.env.OFAPI_ENFORCE_CHANGE_PASSWORD || "false",
     },
   });

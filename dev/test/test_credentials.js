@@ -1,4 +1,5 @@
 // Credenciales compartidas por las suites de dev/test.
+import { HARNESS_TEST_PASSWORD } from "./known_leaked_secrets.js";
 //
 // Origen de la verdad: DEFAULT_USERS en src/lib/db/user.js, que es lo que crea
 // el servidor al arrancar con BUILD_DB=true. Desde la auditoria de seguridad
@@ -10,7 +11,7 @@
 // del proceso hijo, asi que este valor sigue siendo el que se siembra.
 // Hasta v13.2.1 la clave del admin era
 // "admin@admin"; el commit 7b3cc5a ("endurecer usuarios, credenciales default y
-// auditoria") la cambio a "Adm1n@0penFusion!" y no actualizo las 10 suites que
+// auditoria") la cambio por una clave hardcodeada y no actualizo las 10 suites que
 // la tenian hardcodeada, asi que todas ellas moria con 401 en el STEP 1 y el
 // validation packet entero era inecutable.
 //
@@ -21,7 +22,7 @@
 
 export const TEST_BASE_URL = process.env.OFAPI_BASE_URL || "http://localhost:3000";
 export const TEST_USER = process.env.OFAPI_TEST_USER || "admin";
-export const TEST_PASSWORD = process.env.OFAPI_TEST_PASS || "Adm1n@0penFusion!";
+export const TEST_PASSWORD = process.env.OFAPI_TEST_PASS || HARNESS_TEST_PASSWORD;
 
 /** Header `Authorization: Basic ...` para las credenciales por defecto. */
 export const basicAuthHeader = (user = TEST_USER, password = TEST_PASSWORD) =>

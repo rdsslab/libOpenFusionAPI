@@ -1,7 +1,7 @@
 
 import fetch from 'node-fetch';
 
-const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkYXRhIjp7ImFkbWluIjp7ImN0cmwiOnt9LCJpZHVzZXIiOjEsImVuYWJsZWQiOnRydWUsInVzZXJuYW1lIjoic3VwZXJvcGVuZnVzaW9uYXBpIiwiZmlyc3RfbmFtZSI6InN1cGVyIiwibGFzdF9uYW1lIjoidXNlciIsImVtYWlsIjoic3VwZXJvcGVuZnVzaW9uYXBpQGV4YW1wbGUuY29tIiwiZXhwX3RpbWUiOjM2MDB9LCJfcm5kXyI6MC41NDI2MDgyNzQ5OTg5Mjc4fSwiZXhwIjoxNzc4NDI3MzkxLCJpYXQiOjE3Nzg0MjM3OTF9.jo7iex4_TBxWab3yeNqRFzVYdA1CpSKiDqic2_Jx7Hw";
+const token = process.env.OFAPI_TEST_TOKEN || "FAKE-JWT-REPLACE-WITH-A-REAL-TOKEN";
 
 async function test() {
     try {

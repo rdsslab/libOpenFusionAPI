@@ -7,7 +7,7 @@
  * DECORATIVO —ningún punto del runtime lo miraba—, así que una cuenta sembrada
  * con contraseña aleatoria (o marcada por un reset) podía recorrer toda la API
  * sin haberla rotado nunca. Además las contraseñas por defecto iban literales en
- * el código (`admin/Adm1n@0penFusion!`, `apiuser/apiuser`).
+ * el código (usuarios y API client por defecto).
  */
 
 import assert from "node:assert/strict";

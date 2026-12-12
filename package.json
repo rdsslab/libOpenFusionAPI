@@ -25,7 +25,8 @@
     "test:fetch-timeout": "node ./dev/test/fetch_timeout_test.js",
     "test:exception-payload": "node ./dev/test/exception_payload_test.js",
     "test:all": "node ./dev/test/index.js",
-    "reinstall": "rm -rf node_modules package-lock.json && npm install"
+    "reinstall": "rm -rf node_modules package-lock.json && npm install",
+    "test:secrets": "node ./dev/test/secret_scan.js"
   },
   "type": "module",
   "repository": {

@@ -1,7 +1,7 @@
 /**
  * Contraseña y cuentas sembradas por defecto (usuarios y api clients).
  *
- * Las claves ya NO van literales en el código: con `admin/Adm1n@0penFusion!` o
+ * Las claves ya NO van literales en el código: antes eran admin/demo y
  * `apiuser/apiuser` en el repositorio, un despliegue recién instalado quedaba
  * accesible para cualquiera que lo hubiera leído. Ahora:
  *

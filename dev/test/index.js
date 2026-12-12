@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { HARNESS_TEST_PASSWORD } from "./known_leaked_secrets.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,7 +48,7 @@ async function runAllTests() {
       // suites necesitan credenciales conocidas, así que se las da el entorno.
       // OFAPI_ENFORCE_CHANGE_PASSWORD=false evita el paso extra del cambio
       // obligatorio, que aquí solo estorba.
-      OFAPI_ADMIN_PASSWORD: process.env.OFAPI_ADMIN_PASSWORD || "Adm1n@0penFusion!",
+      OFAPI_ADMIN_PASSWORD: process.env.OFAPI_ADMIN_PASSWORD || HARNESS_TEST_PASSWORD,
       OFAPI_ENFORCE_CHANGE_PASSWORD: process.env.OFAPI_ENFORCE_CHANGE_PASSWORD || "false",
     }
   });
@@ -439,6 +440,13 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Detector de secretos commiteados. Evita que un token de Telegram o un JWT
+        // vuelvan a colarse en el working tree (issue #17).
+        label: "secret_scan.js",
+        command: "node",
+        args: ["secret_scan.js"],
+      },
+      {
         // Puro: la semilla de la app demo. Llevaba usuario/clave de MSSQL, credenciales
         // SFTP y una ruta de clave privada escritas a mano, y varios endpoints con
         // access: 0 que conectaban a esos sistemas. Se restaura en cada arranque.
@@ -550,7 +558,7 @@ async function runAllTests() {
       },
       {
         // Puro: las contraseñas sembradas. Iban LITERALES en el código
-        // (`admin/Adm1n@0penFusion!`, `apiuser/apiuser`), así que un despliegue
+        // (usuarios y API clients por defecto), así que un despliegue
         // recién instalado quedaba accesible con credenciales del repositorio.
         label: "seed_password_test.js",
         command: "node",
