@@ -1,4 +1,5 @@
 import soap from "soap";
+import { NEVER_FORWARDED_HEADERS } from "./forwardedHeaders.js";
 import Ajv from "ajv";
 import { schema_input_genericSOAP } from "./json_schemas.js";
 import { mergeObjects } from "../server/utils.js";
@@ -28,33 +29,18 @@ const CACHE_TTL = 10 * 60 * 1000; // 10 minutos
 /**
  * Headers that must never be forwarded to an upstream SOAP service.
  *
- * Hop-by-hop (RFC 7230 §6.1): connection-specific, become invalid across hops.
- * Body/content: managed entirely by node-soap; overriding them corrupts the XML envelope.
- * Host/routing: must resolve to the SOAP target, not the original client.
- * Credentials: authorization carries the OpenFusionAPI JWT (not the SOAP service's credential);
- *   cookie/set-cookie would leak browser session data to external services.
- * Proxy/forwarding: internal routing metadata; enterprise SOAP servers actively reject these.
- * Response-context: headers that only make sense in responses (e.g. "server").
- * Browser-specific: "referer" is rejected by many corporate SOAP/firewall setups.
- * All "sec-*" headers are handled separately via startsWith() to cover current and future
- *   browser security hints (sec-ch-ua, sec-fetch-*, sec-gpc, etc.).
+ * Same list as the FETCH handler (`forwardedHeaders.js`), plus the two that only
+ * make sense there: `server` and `referer` are rejected by many corporate
+ * SOAP/firewall setups. Sharing the source of truth is the point: the FETCH
+ * handler used to forward `authorization`/`cookie` to the destination precisely
+ * because each handler had its own list.
+ *
+ * All `sec-*` headers (browser security hints) are handled separately via
+ * startsWith() to cover current and future hints (sec-ch-ua, sec-fetch-*, …).
  */
 const SOAP_BLOCKED_HEADERS = new Set([
-  // Hop-by-hop — RFC 7230 §6.1
-  "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-  "te", "trailer", "transfer-encoding", "upgrade",
-  // Body/content — managed by node-soap
-  "content-type", "content-length", "content-encoding",
-  // Host/routing
-  "host", "origin",
-  // Credentials — must not leak to external services
-  "authorization", "cookie", "set-cookie",
-  // Proxy/forwarding infrastructure
-  "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto",
-  "x-real-ip", "forwarded",
-  // Response-context headers
+  ...NEVER_FORWARDED_HEADERS,
   "server",
-  // Commonly rejected by SOAP/enterprise servers
   "referer",
 ]);
 
