@@ -439,6 +439,14 @@ async function runAllTests() {
         args: ["fetch_timeout_test.js"],
       },
       {
+        // Puro: la semilla de la app demo. Llevaba usuario/clave de MSSQL, credenciales
+        // SFTP y una ruta de clave privada escritas a mano, y varios endpoints con
+        // access: 0 que conectaban a esos sistemas. Se restaura en cada arranque.
+        label: "demo_seed_secrets_test.js",
+        command: "node",
+        args: ["demo_seed_secrets_test.js"],
+      },
+      {
         // Puro: la política de acceso al token de un bot. `GET /bots?include_token=true`
         // lo daba a cualquiera con bots:read; ahora es cosa de bots:secrets y el resto
         // recibe un descriptor (configured + hint), que es lo que la GUI necesita para
