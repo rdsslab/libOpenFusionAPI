@@ -339,16 +339,7 @@ export const demo_app = {
       "updatedAt": "2026-09-12T00:00:00.000Z"
     },
     {
-      "value": {
-        "database": "sqltest",
-        "username": "sa",
-        "password": "Of@piMs!2026#Db",
-        "options": {
-          "host": "localhost",
-          "port": 1433,
-          "dialect": "mssql"
-        }
-      },
+      "value": "",
       "idvar": "7c1d9e42-58ab-4f30-9a6d-2b7e4c1f0a83",
       "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
       "name": "$_VAR_MSSQL_TEST",
@@ -358,16 +349,127 @@ export const demo_app = {
       "updatedAt": "2026-09-28T00:00:00.000Z"
     },
     {
-      "value": {
-        "database": "sqltest",
-        "username": "sa",
-        "password": "Of@piMs!2026#Db",
-        "options": {
-          "host": "localhost",
-          "port": 1433,
-          "dialect": "mssql"
-        }
-      },
+      "value": "",
+      "idvar": "a1b2c3d4-0001-4a11-9f01-a1b2c3d40001",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_USER",
+      "type": "string",
+      "environment": "dev",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0001-4a11-9f01-a1b2c3d40011",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_USER",
+      "type": "string",
+      "environment": "qa",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0001-4a11-9f01-a1b2c3d40021",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_USER",
+      "type": "string",
+      "environment": "prd",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0002-4a11-9f01-a1b2c3d40002",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_PASS",
+      "type": "string",
+      "environment": "dev",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0002-4a11-9f01-a1b2c3d40012",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_PASS",
+      "type": "string",
+      "environment": "qa",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0002-4a11-9f01-a1b2c3d40022",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_PASS",
+      "type": "string",
+      "environment": "prd",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0003-4a11-9f01-a1b2c3d40003",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_PUBLIC_USER",
+      "type": "string",
+      "environment": "dev",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0003-4a11-9f01-a1b2c3d40013",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_PUBLIC_USER",
+      "type": "string",
+      "environment": "qa",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0003-4a11-9f01-a1b2c3d40023",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_PUBLIC_USER",
+      "type": "string",
+      "environment": "prd",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0004-4a11-9f01-a1b2c3d40004",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_KEY_PATH",
+      "type": "string",
+      "environment": "dev",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0004-4a11-9f01-a1b2c3d40014",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_KEY_PATH",
+      "type": "string",
+      "environment": "qa",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
+      "idvar": "a1b2c3d4-0004-4a11-9f01-a1b2c3d40024",
+      "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
+      "name": "$_VAR_SFTP_KEY_PATH",
+      "type": "string",
+      "environment": "prd",
+      "createdAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "value": "",
       "idvar": "1f8b2a57-3d64-4c19-b0e8-7a5c9d2e4f60",
       "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
       "name": "$_VAR_MSSQL_TEST",
@@ -377,16 +479,7 @@ export const demo_app = {
       "updatedAt": "2026-09-28T00:00:00.000Z"
     },
     {
-      "value": {
-        "database": "sqltest",
-        "username": "sa",
-        "password": "Of@piMs!2026#Db",
-        "options": {
-          "host": "localhost",
-          "port": 1433,
-          "dialect": "mssql"
-        }
-      },
+      "value": "",
       "idvar": "5e0c3b18-6a97-4d52-8f31-9b2d4e7a6c05",
       "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b",
       "name": "$_VAR_MSSQL_TEST",
@@ -2482,7 +2575,7 @@ export const demo_app = {
       "resource": "/download/file",
       "method": "GET",
       "handler": "JS",
-      "access": 0,
+      "access": 2,
       "title": "",
       "description": "",
       "price_by_request": 1,
@@ -4387,7 +4480,7 @@ export const demo_app = {
       "resource": "/download/file",
       "method": "GET",
       "handler": "JS",
-      "access": 0,
+      "access": 2,
       "title": "",
       "description": "",
       "price_by_request": 1,
@@ -6224,11 +6317,11 @@ export const demo_app = {
       "resource": "/api/demo/sftp/read_text",
       "method": "GET",
       "handler": "JS",
-      "access": 0,
+      "access": 2,
       "title": "SFTP read text demo",
       "description": "Lee un archivo de texto desde un servidor SFTP usando la libreria sftpClient (autenticacion por password). Lee host y credenciales de AppVars.",
       "keywords": "sftp,ssh2-sftp-client,example,read",
-      "code": "const sftp = new sftpClient();\ntry {\n  await sftp.connect({ host: $_APP_VARS_['$_VAR_SFTP_HOST'] || 'localhost', port: 2222, username: 'demo', password: 'demo123', readyTimeout: 10000 });\n  const data = await sftp.get('/incoming/test_read.txt');\n  $_RETURN_DATA_ = { endpoint: 'read_text', content: data.toString('utf8'), bytes: data.length };\n} finally { await sftp.end(); }",
+      "code": "const sftp = new sftpClient();\nconst sftpUser = $_APP_VARS_['$_VAR_SFTP_USER'];\nconst sftpPass = $_APP_VARS_['$_VAR_SFTP_PASS'];\nif (!sftpUser || !sftpPass) {\n  $_EXCEPTION_('Configura las AppVars $_VAR_SFTP_USER y $_VAR_SFTP_PASS para la demo SFTP. Ver src/docs/apps/demo.', {}, 503);\n}\ntry {\n  await sftp.connect({ host: $_APP_VARS_['$_VAR_SFTP_HOST'] || 'localhost', port: 2222, username: sftpUser, password: sftpPass, readyTimeout: 10000 });\n  const data = await sftp.get('/incoming/test_read.txt');\n  $_RETURN_DATA_ = { endpoint: 'read_text', content: data.toString('utf8'), bytes: data.length };\n} finally { await sftp.end(); }",
       "cache_time": 0,
       "createdAt": "2026-10-21T12:00:00.000Z",
       "updatedAt": "2026-10-21T12:00:00.000Z"
@@ -6250,11 +6343,11 @@ export const demo_app = {
       "resource": "/api/demo/sftp/download_image",
       "method": "GET",
       "handler": "JS",
-      "access": 0,
+      "access": 2,
       "title": "SFTP download image demo",
       "description": "Descarga una imagen PNG desde SFTP con autenticacion por clave privada SSH (opcion privateKey). Devuelve el binario con Content-Type image/png.",
       "keywords": "sftp,image,privatekey,example,download",
-      "code": "const sftp = new sftpClient();\ntry {\n  const { readFileSync } = await import('node:fs');\n  await sftp.connect({ host: $_APP_VARS_['$_VAR_SFTP_HOST'] || 'localhost', port: 2222, username: 'public', privateKey: readFileSync('/tmp/sftp_keys/id_ed25519'), readyTimeout: 10000 });\n  const buf = await sftp.get('/images/test_image.png');\n  $_CUSTOM_HEADERS_.set('Content-Type', 'image/png');\n  $_RETURN_DATA_ = buf;\n} finally { await sftp.end(); }",
+      "code": "const sftp = new sftpClient();\nconst sftpKeyPath = $_APP_VARS_['$_VAR_SFTP_KEY_PATH'];\nconst sftpPublicUser = $_APP_VARS_['$_VAR_SFTP_PUBLIC_USER'];\nif (!sftpKeyPath || !sftpPublicUser) {\n  $_EXCEPTION_('Configura las AppVars $_VAR_SFTP_PUBLIC_USER y $_VAR_SFTP_KEY_PATH para la demo SFTP. Ver src/docs/apps/demo.', {}, 503);\n}\ntry {\n  const { readFileSync } = await import('node:fs');\n  await sftp.connect({ host: $_APP_VARS_['$_VAR_SFTP_HOST'] || 'localhost', port: 2222, username: sftpPublicUser, privateKey: readFileSync(sftpKeyPath), readyTimeout: 10000 });\n  const buf = await sftp.get('/images/test_image.png');\n  $_CUSTOM_HEADERS_.set('Content-Type', 'image/png');\n  $_RETURN_DATA_ = buf;\n} finally { await sftp.end(); }",
       "cache_time": 0,
       "createdAt": "2026-10-21T12:00:00.000Z",
       "updatedAt": "2026-10-21T12:00:00.000Z"
@@ -6276,11 +6369,11 @@ export const demo_app = {
       "resource": "/api/demo/sftp/upload_file",
       "method": "POST",
       "handler": "JS",
-      "access": 0,
+      "access": 2,
       "title": "SFTP upload file demo",
       "description": "Guarda un archivo arbitrario en el servidor SFTP usando sftpClient (autenticacion por password). El nombre remoto se sanea para evitar path traversal.",
       "keywords": "sftp,upload,file,example,write",
-      "code": "const sftp = new sftpClient();\ntry {\n  await sftp.connect({ host: $_APP_VARS_['$_VAR_SFTP_HOST'] || 'localhost', port: 2222, username: 'demo', password: 'demo123', readyTimeout: 10000 });\n  const buf = Buffer.from(request.body?.content || 'prueba de guardado');\n  const name = (request.body?.filename || 'upload_' + Date.now() + '.txt').replace(/[^a-zA-Z0-9_.\\-]/g, '_');\n  await sftp.put(buf, '/upload/' + name);\n  $_RETURN_DATA_ = { endpoint: 'upload_file', saved: '/upload/' + name, bytes: buf.length };\n} finally { await sftp.end(); }",
+      "code": "const sftp = new sftpClient();\nconst sftpUser = $_APP_VARS_['$_VAR_SFTP_USER'];\nconst sftpPass = $_APP_VARS_['$_VAR_SFTP_PASS'];\nif (!sftpUser || !sftpPass) {\n  $_EXCEPTION_('Configura las AppVars $_VAR_SFTP_USER y $_VAR_SFTP_PASS para la demo SFTP. Ver src/docs/apps/demo.', {}, 503);\n}\ntry {\n  await sftp.connect({ host: $_APP_VARS_['$_VAR_SFTP_HOST'] || 'localhost', port: 2222, username: sftpUser, password: sftpPass, readyTimeout: 10000 });\n  const buf = Buffer.from(request.body?.content || 'prueba de guardado');\n  const name = (request.body?.filename || 'upload_' + Date.now() + '.txt').replace(/[^a-zA-Z0-9_.\\-]/g, '_');\n  await sftp.put(buf, '/upload/' + name);\n  $_RETURN_DATA_ = { endpoint: 'upload_file', saved: '/upload/' + name, bytes: buf.length };\n} finally { await sftp.end(); }",
       "cache_time": 0,
       "createdAt": "2026-10-21T12:00:00.000Z",
       "updatedAt": "2026-10-21T12:00:00.000Z"
@@ -6350,7 +6443,7 @@ export const demo_app = {
       "custom_data": {},
       "headers_test": {},
       "data_test": {},
-      "idendpoint": "mssql-demo-constant-01", "rowkey": 996, "enabled": true, "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b", "environment": "dev", "timeout": 30, "resource": "/api/demo/mssql/constant", "method": "GET", "handler": "JS", "access": 0, "title": "MSSQL demo constant", "description": "SELECT 1 con tedious@20.3.8 (security update).", "keywords": "mssql,tedious,security,update", "code": "const { Sequelize } = await import(\"sequelize\"); const s = new Sequelize({ database: \"master\", username: \"sa\", password: \"Of@piMs!2026#Db\", host: \"localhost\", port: 1433, dialect: \"mssql\", logging: false, pool: { max: 1, min: 0 }, requestTimeout: 25000, connectTimeout: 15000 }); try { await s.authenticate(); const [res] = await s.query(\"SELECT 1 AS t\"); $_RETURN_DATA_ = { endpoint: \"mssql_constant\", result: res[0] || res }; } finally { await s.close(); }", "cache_time": 0, "createdAt": "2026-10-22T00:00:00.000Z", "updatedAt": "2026-10-22T00:00:00.000Z"
+      "idendpoint": "mssql-demo-constant-01", "rowkey": 996, "enabled": true, "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b", "environment": "dev", "timeout": 30, "resource": "/api/demo/mssql/constant", "method": "GET", "handler": "JS", "access": 2, "title": "MSSQL demo constant", "description": "SELECT 1 con tedious@20.3.8 (security update).", "keywords": "mssql,tedious,security,update", "code": "const cnx = $_APP_VARS_['$_VAR_MSSQL_TEST'] || {}; if (!cnx.username || !cnx.password) { $_EXCEPTION_('Configura la AppVar $_VAR_MSSQL_TEST con usuario y clave de MSSQL. Ver src/docs/apps/demo.', {}, 503); } const { Sequelize } = await import(\"sequelize\"); const s = new Sequelize({ database: cnx.database, username: cnx.username, password: cnx.password, host: cnx.options.host, port: cnx.options.port, dialect: \"mssql\", logging: false, pool: { max: 1, min: 0 }, requestTimeout: 25000, connectTimeout: 15000 }); try { await s.authenticate(); const [res] = await s.query(\"SELECT 1 AS t\"); $_RETURN_DATA_ = { endpoint: \"mssql_constant\", result: res[0] || res }; } finally { await s.close(); }", "cache_time": 0, "createdAt": "2026-10-22T00:00:00.000Z", "updatedAt": "2026-10-22T00:00:00.000Z"
     },
     {
       "ctrl": { "admin": true, "users": [], "log": {} },
@@ -6359,7 +6452,7 @@ export const demo_app = {
       "custom_data": {},
       "headers_test": {},
       "data_test": {},
-      "idendpoint": "mssql-demo-trans-01", "rowkey": 995, "enabled": true, "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b", "environment": "dev", "timeout": 30, "resource": "/api/demo/mssql/trans", "method": "POST", "handler": "JS", "access": 0, "title": "MSSQL demo transaction", "description": "Transaccion MSSQL con tedious@20.3.8 (security update): CREATE #tmp + INSERT + COUNT.", "keywords": "mssql,trans,security,tedious", "code": "const { Sequelize } = await import(\"sequelize\"); const s = new Sequelize({ database: \"master\", username: \"sa\", password: \"Of@piMs!2026#Db\", host: \"localhost\", port: 1433, dialect: \"mssql\", logging: false, pool: { max: 2, min: 0 }, requestTimeout: 25000, connectTimeout: 15000 }); try { await s.query(\"CREATE TABLE #tmp_test (id INT)\"); await s.query(\"INSERT INTO #tmp_test VALUES (1)\"); const [res] = await s.query(\"SELECT COUNT(*) AS c FROM #tmp_test\"); $_RETURN_DATA_ = { endpoint: \"mssql_trans\", count: res[0] ? Number(res[0].c || res[0].C) : 0 }; } finally { await s.close(); }", "cache_time": 0, "createdAt": "2026-10-22T00:00:00.000Z", "updatedAt": "2026-10-22T00:00:00.000Z"
+      "idendpoint": "mssql-demo-trans-01", "rowkey": 995, "enabled": true, "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b", "environment": "dev", "timeout": 30, "resource": "/api/demo/mssql/trans", "method": "POST", "handler": "JS", "access": 2, "title": "MSSQL demo transaction", "description": "Transaccion MSSQL con tedious@20.3.8 (security update): CREATE #tmp + INSERT + COUNT.", "keywords": "mssql,trans,security,tedious", "code": "const cnx = $_APP_VARS_['$_VAR_MSSQL_TEST'] || {}; if (!cnx.username || !cnx.password) { $_EXCEPTION_('Configura la AppVar $_VAR_MSSQL_TEST con usuario y clave de MSSQL. Ver src/docs/apps/demo.', {}, 503); } const { Sequelize } = await import(\"sequelize\"); const s = new Sequelize({ database: cnx.database, username: cnx.username, password: cnx.password, host: cnx.options.host, port: cnx.options.port, dialect: \"mssql\", logging: false, pool: { max: 2, min: 0 }, requestTimeout: 25000, connectTimeout: 15000 }); try { await s.query(\"CREATE TABLE #tmp_test (id INT)\"); await s.query(\"INSERT INTO #tmp_test VALUES (1)\"); const [res] = await s.query(\"SELECT COUNT(*) AS c FROM #tmp_test\"); $_RETURN_DATA_ = { endpoint: \"mssql_trans\", count: res[0] ? Number(res[0].c || res[0].C) : 0 }; } finally { await s.close(); }", "cache_time": 0, "createdAt": "2026-10-22T00:00:00.000Z", "updatedAt": "2026-10-22T00:00:00.000Z"
     },
     {
       "ctrl": { "admin": true, "users": [], "log": {} },
@@ -6368,7 +6461,7 @@ export const demo_app = {
       "custom_data": {},
       "headers_test": {},
       "data_test": {},
-      "idendpoint": "mssql-demo-bind-01", "rowkey": 994, "enabled": true, "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b", "environment": "dev", "timeout": 30, "resource": "/api/demo/mssql/bind", "method": "GET", "handler": "JS", "access": 0, "title": "MSSQL demo bind", "description": "SELECT con parametro bind (:val) con tedious@20.3.8 (security update).", "keywords": "mssql,bind,security,tedious", "code": "const { Sequelize } = await import(\"sequelize\"); const s = new Sequelize({ database: \"master\", username: \"sa\", password: \"Of@piMs!2026#Db\", host: \"localhost\", port: 1433, dialect: \"mssql\", logging: false, pool: { max: 1, min: 0 }, requestTimeout: 25000, connectTimeout: 15000 }); try { const [res] = await s.query(\"SELECT :v AS val\", { replacements: { v: request.query?.v || 99 }, type: s.QueryTypes.SELECT }); $_RETURN_DATA_ = { endpoint: \"mssql_bind\", value: res[0] ? res[0].val || res[0].VAL : res }; } finally { await s.close(); }", "cache_time": 0, "createdAt": "2026-10-22T00:00:00.000Z", "updatedAt": "2026-10-22T00:00:00.000Z"
+      "idendpoint": "mssql-demo-bind-01", "rowkey": 994, "enabled": true, "idapp": "c4ca4238-a0b9-2382-0dcc-509a6f75849b", "environment": "dev", "timeout": 30, "resource": "/api/demo/mssql/bind", "method": "GET", "handler": "JS", "access": 2, "title": "MSSQL demo bind", "description": "SELECT con parametro bind (:val) con tedious@20.3.8 (security update).", "keywords": "mssql,bind,security,tedious", "code": "const cnx = $_APP_VARS_['$_VAR_MSSQL_TEST'] || {}; if (!cnx.username || !cnx.password) { $_EXCEPTION_('Configura la AppVar $_VAR_MSSQL_TEST con usuario y clave de MSSQL. Ver src/docs/apps/demo.', {}, 503); } const { Sequelize } = await import(\"sequelize\"); const s = new Sequelize({ database: cnx.database, username: cnx.username, password: cnx.password, host: cnx.options.host, port: cnx.options.port, dialect: \"mssql\", logging: false, pool: { max: 1, min: 0 }, requestTimeout: 25000, connectTimeout: 15000 }); try { const [res] = await s.query(\"SELECT :v AS val\", { replacements: { v: request.query?.v || 99 }, type: s.QueryTypes.SELECT }); $_RETURN_DATA_ = { endpoint: \"mssql_bind\", value: res[0] ? res[0].val || res[0].VAL : res }; } finally { await s.close(); }", "cache_time": 0, "createdAt": "2026-10-22T00:00:00.000Z", "updatedAt": "2026-10-22T00:00:00.000Z"
     }
   ]
 }
