@@ -153,6 +153,20 @@ Since AgentKit 1.3.0, an injected `webSearch.search` provider receives the tool 
 argument (`{ scopeId, sessionId, messageId, callId, signal }`), so results can be validated per
 conversation. Providers that ignore that argument keep working unchanged.
 
+Since AgentKit 1.5.0, `limits` accepts the string `"auto"`: the turn/provider deadlines are derived
+from the model profile the provider already knows (CPU hosts stay conservative; an explicit
+`timeoutMs` always wins). Useful with local Ollama models, whose generations are real work and not a
+hang. Helpers for sizing decisions are also in the namespace: `agentKit.suggestLimits`,
+`agentKit.suggestLimitsForOllamaModel` and `agentKit.detectHostHints`.
+
+```javascript
+const runtime = createBatteriesRuntime({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  limits: "auto", // timeouts derived from the model/host, not invented numbers
+  system: "Answer briefly.",
+});
+```
+
 `true` enables with defaults, `false`/`null` disables (the tool is not registered and the model
 never sees it), and an object is forwarded to that tool's factory.
 
@@ -174,6 +188,47 @@ const runtime = createBatteriesRuntime({
   system: "Answer briefly.",
 });
 $_RETURN_DATA_ = await runtime.send({ scopeId: "telegram:chat-42", text: "What is 2 + 2?" });
+```
+
+### MCP servers (`createMcpTools`, AgentKit >= 1.4.0)
+
+`createMcpTools` is the **MCP bridge**: it connects to an MCP server and maps its tools onto the
+AgentKit core contract (same validation, permissions and limits as any native tool). It is outside the
+package core (`tools/mcp/index.js`), so it is a standalone sandbox variable, not in
+`Object.keys(agentKit)`.
+
+- **Transports** (exactly one): `url` for Streamable HTTP — including this platform's own MCP gateway,
+  `http://127.0.0.1:3000/api/{app}/mcp/server/{env}` — or `command` + `args` for a local stdio MCP
+  server. `headers` carries host secrets and is never logged.
+- **Naming**: tools are sanitized and ALWAYS prefixed `{server}__{tool}` (`ofapi__apps_list`), so a
+  remote server can never shadow a native tool or `ask_user`. `resource` is
+  `mcp:{server}:{tool}` for permission rules.
+- **Return**: `{ tools, warnings, serverInfo, close }`. Spread `tools` into the agent and `await
+  close()` in a `finally`: a stdio transport owns a child process.
+- **Untrusted**: the server URL/command is host-configured, never model-chosen; its results are
+  untrusted input, bounded by the loop's result limits like any other tool output.
+
+```javascript
+const mcp = await createMcpTools({
+  server: "ofapi",
+  url: "http://127.0.0.1:3000/api/system/mcp/server/prd",
+  headers: $_VAR_MCP_HEADERS_JSON ? JSON.parse($_VAR_MCP_HEADERS_JSON) : undefined,
+});
+
+try {
+  const runtime = createBatteriesRuntime({
+    provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+    extraTools: mcp.tools, // MCP tools next to calculator/web_search/fetch_page/create_file
+    limits: "auto",
+  });
+
+  $_RETURN_DATA_ = await runtime.send({
+    scopeId: "telegram:chat-42",
+    text: "List the apps and tell me which one has an endpoint that returns the time.",
+  });
+} finally {
+  await mcp.close();
+}
 ```
 
 ### Image / video helpers

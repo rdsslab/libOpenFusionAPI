@@ -20,7 +20,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 ## Current Contract Snapshot (High Impact)
 
-- **Verified version in this repository:** `1.3.0`.
+- **Verified version in this repository:** `1.5.0`.
 - `agentKit` is the namespace import of the package core (`import * as agentKit from "@rdsslab/agentkit"`). Only core exports appear there: `createAgent`, `AgentSession`, providers, contracts and runtime utilities.
 - **Off-core helpers are separate sandbox variables**, because they live under `tools/` and are not re-exported by the package index:
 
@@ -31,12 +31,15 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 | `createBatteriesTools` | `tools/batteries.js` | Returns only the standard tool array for `createAgent`/`createRuntime`. |
 | `createVideoFrameExtractor` | `tools/media/frames/index.js` | Extracts bounded JPEG frames from a video with FFmpeg. |
 | `prepareVideoAttachments` | `tools/media/frames/index.js` | Converts extracted frames into AgentKit image attachments + context text. |
+| `createMcpTools` | `tools/mcp/index.js` (since 1.4.0) | Connects to an MCP server (Streamable HTTP or stdio) and maps its tools onto the core contract. |
 
 - Default batteries (`createBatteriesTools` / `createBatteriesAgent` / `createBatteriesRuntime`): `calculator`, `web_search`, `fetch_page`, `create_file`.
 - Opt-in batteries: `runCommand`, `transcribeAudio`, `speak`. They are **not registered** unless an explicit options object is passed; `runCommand: true` throws. `speak`/`transcribeAudio` accept `{ baseUrl, ... }` or a prebuilt `speaker`/`transcriber`.
 - `createBatteriesAgent({ provider, ... })` returns the `createAgent` shape (`{ createSession() }`). Remaining options (`limits`, `clarification`, `onEvent`, `permissions`, `summarizer`, `context`) are forwarded to `createAgent`.
 - `createBatteriesRuntime({ provider, ... })` returns the `createRuntime` shape (`send`, `getSession`, `deleteScope`, `sweepNow`, `close`, `stats`). Scope each conversation with `scopeId` on every `send()`; remaining options (`store`, `queue`, `lifecycle`, `hooks`, `system`, ...) are forwarded to `createRuntime`.
 - **1.3.0**: the injectable `web_search` `search` interface receives the tool context as a second argument (`{scopeId, sessionId, messageId, callId, signal}`), so a provider can attribute/capture searches per conversation. Providers that ignore it keep working. The dead `fetchPages` option of `createWebSearchTool` was removed (never read).
+- **1.4.0**: MCP bridge (`tools/mcp/`, depends on the official `@modelcontextprotocol/sdk`). `createMcpTools({ server, url | command, args, env, cwd, headers, timeoutMs, maxTools })` returns `{ tools, warnings, serverInfo, close }`: names are sanitized and ALWAYS prefixed `{server}__{tool}` (a remote server cannot shadow a native tool or `ask_user`), `inputSchema` becomes ajv `parameters`, `annotations` map to `readOnly/destructive/openWorld` (conservative without hints), `isError` becomes a structured `{ error }` payload, and `resource` is `mcp:{server}:{tool}` for permission rules. `maxTools` (32) caps the context window. The URL/command is host-configured, same trust as the provider `baseUrl`: no SSRF guard, and the results are untrusted input.
+- **1.5.0**: aligned, self-adjusting timeouts. `providerTimeoutMs` follows (and is clamped by) the turn `timeoutMs`, defaults are both 120 000 ms, and `limits: "auto"` derives them from the model profile (`agentKit.suggestLimits`, `agentKit.suggestLimitsForOllamaModel`, `agentKit.detectHostHints`; `compose/batteries-runtime.js` also exports `createBatteriesRuntimeAsync` and `autoLimitsFromProvider`).
 - Video helpers are honest adapters, not native video analysis: strategy is `frames` (or `frames+stt` with an injected `transcriber`), sampling is uniform and bounded (`maxFrames` 6, `maxDurationSec` 60, `width` 512).
 - **There is no dedicated image-generation or image-analysis helper** in the package. `createImageFromHTML` (already exposed by libOpenFusionAPI) renders HTML/URL to an image buffer.
 
@@ -44,6 +47,8 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 - Start with the local handler docs; do not invent exports. Inspect `Object.keys(agentKit)` for the core and read the generated helper pages for the off-core ones.
 - Prefer `createBatteriesAgent` when the endpoint needs a ready-to-run agent with standard tools; use `createBatteriesRuntime` for multi-conversation hosts that need `scopeId` isolation; use `createBatteriesTools` when you already manage the agent/session.
+- Use `createMcpTools` to give an agent the tools of an MCP server — the platform's own MCP gateway (`/api/{app}/mcp/server/{env}`) is the natural first candidate. Always `close()` the bridge.
+- With local models prefer `limits: "auto"` over invented timeouts; explicit values always win.
 - Never enable `runCommand`, `transcribeAudio` or `speak` with `true`: they need configuration.
 - For video input, extract frames and send the returned image attachments with `contextText`; never claim native video understanding.
 - Keep the model's vision capability in mind: images are dropped with a `CAPABILITY_UNSUPPORTED` warning when the model cannot see them.
@@ -55,7 +60,8 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 |---|---|---|---|
 | Namespace contents | Use only `Object.keys(agentKit)` for core exports | Old sandbox exposed `askAgent`, `AgentSession` wrappers, `askIAWithProviderMCP`, etc. (removed in 16.0.0) | `TypeError` / undefined helpers at runtime |
 | Batteries factory | Use `createBatteriesAgent` / `createBatteriesRuntime` / `createBatteriesTools` | Before 1.2.0 the tools had to be wired one by one; `createBatteriesRuntime` was added in 1.2.1 and moved to `compose/` in 1.3.0 | Missing tools in the agent silently, or `undefined` runtime helper |
-| Module paths of off-core helpers | Runtime factory: `compose/batteries-runtime.js`; agent/tools: `tools/batteries.js`; video: `tools/media/frames/index.js` | In AgentKit <= 1.2.1 `createBatteriesRuntime` lived in `tools/batteries.js` | `TypeError: ... does not provide an export named 'createBatteriesRuntime'`, which breaks the whole `functionVars` import (all JS handlers), not just that variable |
+| Module paths of off-core helpers | Runtime factory: `compose/batteries-runtime.js`; agent/tools: `tools/batteries.js`; video: `tools/media/frames/index.js`; MCP bridge: `tools/mcp/index.js` | In AgentKit <= 1.2.1 `createBatteriesRuntime` lived in `tools/batteries.js`; the MCP bridge did not exist before 1.4.0 | `TypeError: ... does not provide an export named 'createBatteriesRuntime'`, which breaks the whole `functionVars` import (all JS handlers), not just that variable |
+| Timeouts of a turn | `limits: "auto"` (1.5.0+) or explicit `timeoutMs`/`providerTimeoutMs` | Before 1.5.0 the provider deadline did not follow the turn deadline, so it never fired (config that only looked alive) | Turns cut too early, or retries of `PROVIDER_TIMEOUT` that never happen |
 | Opt-in tools | Pass a config object (`{ allowedBinaries }`, `{ baseUrl }`, prebuilt speaker/transcriber) | `true` on those tools is invalid | `TypeError` at agent construction |
 | Video helpers | `createVideoFrameExtractor` + `prepareVideoAttachments` | Old sandbox exposed `extractVideoFrames` / `describeMediaSupport` (removed) | Endpoint migrated to a helper that no longer exists |
 | Images | `createImageFromHTML` for HTML→image; media frames for video | No image-analysis helper exists in the package | Assuming a nonexistent image tool |
@@ -64,7 +70,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 ## Verification Metadata
 
 - Last verified date: 2026-12-12
-- Verified package version in this repository: `@rdsslab/agentkit` 1.3.0 (`4fa28b5`)
+- Verified package version in this repository: `@rdsslab/agentkit` 1.5.0 (`0e01a40`)
 - Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `tools/batteries.js`, `tools/media/frames/README.md`)
 - Verified by: libOpenFusionAPI maintenance workflow
 

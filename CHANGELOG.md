@@ -22,6 +22,19 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.3.0] - 2026-12-12
+
+### Added
+
+- **JS Handler – puente MCP de AgentKit en el sandbox (`createMcpTools`)**: `functionVars` expone el puente MCP de `@rdsslab/agentkit` 1.4.0 (`tools/mcp/index.js`), que conecta con un servidor MCP y devuelve sus tools ya mapeadas al contrato del núcleo (misma validación ajv, mismos permisos y mismos límites). Es async y devuelve `{ tools, warnings, serverInfo, close }`: las tools se pasan con `extraTools`/`tools` a `createBatteriesAgent`/`createBatteriesRuntime`/`createBatteriesTools`, y `close()` hay que llamarlo siempre (un transporte stdio es dueño de un proceso hijo). Dos transportes, **exactamente uno**: `url` para Streamable HTTP —incluido el gateway MCP de la propia plataforma, `http://127.0.0.1:3000/api/{app}/mcp/server/{env}`— y `command`/`args`/`env`/`cwd` para un servidor MCP local por stdio; `headers` lleva secretos del host y nunca se registra. Contrato honesto: los nombres se sanean y **siempre** llevan el prefijo `{server}__{tool}` (un servidor remoto no puede ensombrecer una tool nativa ni `ask_user`), las `annotations` MCP son hints (sin `readOnlyHint: true` el puente es conservador y trata la tool como destructiva), `isError` se convierte en un payload `{ error }` estructurado en lugar de abortar el turno, y `resource` es `mcp:{server}:{tool}` para las reglas de permiso. La URL/el comando los configura el **host** (mismo nivel de confianza que el `baseUrl` del provider, sin guarda SSRF): el modelo no los elige, y sus resultados son entrada no confiable acotada por los límites del bucle. Probado sin red con un fixture MCP por stdio (`dev/test/agentkit_mcp_functionvars_test.js`, `dev/test/fixtures/mcp-stdio-fixture.mjs`).
+
+### Changed
+
+- **Docs sincronizadas con AgentKit 1.5.0** (`0e01a40`, verificado igual al `main` remoto): guía de dependencia (`src/docs/dependencies/agentkit.md`), guía para humanos (`src/docs/handlers/JS/README.md`), contrato para agentes (`src/docs/handlers/JS/AI_SKILL.md`), `AGENTS.md` y las páginas autogeneradas (87 archivos verificados).
+- **Timeouts documentados (1.5.0)**: `limits: "auto"` deriva el deadline del turno y de la llamada al proveedor del perfil del modelo/host (antes el deadline del proveedor no seguía al del turno, así que nunca llegaba a dispararse). Helpers de dimensionado también disponibles en el namespace: `agentKit.suggestLimits`, `agentKit.suggestLimitsForOllamaModel`, `agentKit.detectHostHints`.
+
+---
+
 ## [16.2.1] - 2026-12-12
 
 ### Fixed

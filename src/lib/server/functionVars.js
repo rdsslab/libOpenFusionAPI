@@ -16,6 +16,11 @@ import {
 // subpath con un helper inexistente, ESM rompe TODO el módulo (no solo esa
 // variable), así que la ruta debe ser la correcta en la versión instalada.
 import { createBatteriesRuntime } from "@rdsslab/agentkit/compose/batteries-runtime.js";
+// Puente MCP de AgentKit 1.4.0 (tools/mcp/, fuera del núcleo): expone las tools
+// de un servidor MCP —remoto por Streamable HTTP o local por stdio— como tools
+// nativas del core. Depende de @modelcontextprotocol/sdk (dependencia del propio
+// paquete, resuelta por npm dentro de su carpeta).
+import { createMcpTools } from "@rdsslab/agentkit/tools/mcp/index.js";
 import {
   createVideoFrameExtractor,
   prepareVideoAttachments,
@@ -1850,7 +1855,8 @@ $_RETURN_DATA_ = {
       web: "https://github.com/rdsslab/libAgentKit",
       notes: [
         "Provides the @rdsslab/agentkit public API as a namespace import (`import * as agentKit from \"@rdsslab/agentkit\"`).",
-        "Helpers that live outside the package core are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments` (`tools/...`) and `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0).",
+        "Helpers that live outside the package core are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments` (`tools/...`), `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0) and `createMcpTools` (`tools/mcp/index.js` since AgentKit 1.4.0).",
+        "Since AgentKit 1.5.0 the core also exports the timeout calibration helpers `suggestLimits`, `suggestLimitsForOllamaModel` and `detectHostHints`: use them to size `limits` (turn and provider deadlines stay aligned) instead of inventing numbers.",
       ],
       agentGuidance: [
         "Inspect `Object.keys(agentKit)` to confirm the available exports for the installed version before relying on a specific API.",
@@ -1948,7 +1954,7 @@ $_RETURN_DATA_ = Object.keys(agentKit);
         },
         {
           name: "agentOptions",
-          description: "Remaining `createAgent` options: `limits`, `clarification`, `onEvent`, `onPermissionAsk`, `permissions`, `summarizer`, `context`.",
+          description: "Remaining `createAgent` options: `limits`, `clarification`, `onEvent`, `onPermissionAsk`, `permissions`, `summarizer`, `context`. `limits: \"auto\"` (AgentKit >= 1.5.0) derives the timeouts from the model/host the provider already knows.",
           required: false,
           type: "object",
           default: null,
@@ -2059,7 +2065,7 @@ $_RETURN_DATA_ = envelope;
         },
         {
           name: "runtimeOptions",
-          description: "Remaining `createRuntime` options: `store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc.",
+          description: "Remaining `createRuntime` options: `store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc. `limits: \"auto\"` (AgentKit >= 1.5.0) derives the timeouts from the model/host the provider already knows.",
           required: false,
           type: "object",
           default: null,
@@ -2082,6 +2088,119 @@ const envelope = await runtime.send({
 });
 
 $_RETURN_DATA_ = envelope;
+      `
+    },
+
+    createMcpTools: {
+      fn: request && reply ? createMcpTools : undefined,
+      description: "Connects to an MCP (Model Context Protocol) server and returns its tools already mapped to the AgentKit core contract, ready to spread into `createAgent({ tools: [...] })` / `createRuntime` / `createBatteriesTools({ extraTools })`.",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/tools/mcp/index.js` (AgentKit >= 1.4.0, outside the package core, so it is not in `Object.keys(agentKit)`).",
+        "Async: returns `{ tools, warnings, serverInfo, close }`. Spread the tools (`...mcp.tools`) and call `await mcp.close()` when the endpoint finishes; a stdio transport owns a child process and leaks it if `close()` is never called.",
+        "Transports (choose exactly one): `url` for Streamable HTTP — the OpenFusionAPI MCP gateway itself, `http://127.0.0.1:3000/api/{app}/mcp/server/{env}` — and `command` + `args` for a local stdio MCP server. `headers` carries host secrets (auth tokens) and is never logged.",
+        "Tool naming is sanitized and ALWAYS prefixed with the server name (`{server}__{tool}`), so a remote MCP server can never shadow a native tool or `ask_user`. `resource` is set to `mcp:{server}:{tool}` for permission rules.",
+        "MCP `annotations` are hints: without `readOnlyHint: true` the bridge treats a tool as destructive. `isError` results become a structured `{ error }` payload for the model instead of failing the turn.",
+        "Server URL/command is HOST-configured (same trust level as the provider `baseUrl`); the model never chooses it. Results are untrusted input, bounded by the loop's result limits like any other tool.",
+        "`maxTools` (default 32) caps how many tools of a big server reach the model's context window; extras are skipped and listed in `warnings`.",
+      ],
+      agentGuidance: [
+        "Use it to give an agent the endpoints of this very platform as tools (`/api/{app}/mcp/server/{env}`) or to consume external MCP servers; prefer the HTTP transport for remote servers and stdio only for servers you installed yourself.",
+        "Always `close()` the bridge (in a `try/finally`): forgetting it leaks the child process of a stdio server.",
+        "Do not pass a URL chosen by the model: the endpoint author configures it, like a provider `baseUrl`.",
+      ],
+      params: [
+        {
+          name: "server",
+          description: "Logical server name: prefix of every tool name (`{server}__{tool}`) and part of the permission `resource` (`mcp:{server}:{tool}`).",
+          required: false,
+          type: "string",
+          default: "mcp",
+        },
+        {
+          name: "url",
+          description: "Streamable HTTP endpoint, e.g. `http://127.0.0.1:3000/api/demo/mcp/server/dev` (this platform's own MCP gateway) or `https://mcp.deepwiki.com/mcp`. Exactly one of `url` / `command` is required.",
+          required: false,
+          type: "string",
+          default: null,
+        },
+        {
+          name: "headers",
+          description: "Extra HTTP headers for `url` (auth token, `X-Org-Id`, ...). Host secrets: never logged and never included in error messages.",
+          required: false,
+          type: "object",
+          default: null,
+        },
+        {
+          name: "command",
+          description: "Executable of a local stdio MCP server (`node`, `npx`, ...). Exactly one of `url` / `command` is required.",
+          required: false,
+          type: "string",
+          default: null,
+        },
+        {
+          name: "args",
+          description: "argv for `command`.",
+          required: false,
+          type: "array",
+          default: null,
+        },
+        {
+          name: "env",
+          description: "Extra environment variables for `command` (merged over the SDK's sanitized default: only PATH/HOME-style vars are inherited).",
+          required: false,
+          type: "object",
+          default: null,
+        },
+        {
+          name: "cwd",
+          description: "Working directory for `command`.",
+          required: false,
+          type: "string",
+          default: null,
+        },
+        {
+          name: "timeoutMs",
+          description: "Ceiling for the handshake and default ceiling for later tool calls.",
+          required: false,
+          type: "number",
+          default: 30000,
+        },
+        {
+          name: "maxTools",
+          description: "Maximum number of tools registered from this server; extras are skipped and reported in `warnings`.",
+          required: false,
+          type: "number",
+          default: 32,
+        },
+      ],
+      return: {
+        type: "object",
+        description: "`{ tools, warnings, serverInfo, close }`: `tools` are core tool definitions (`{name, description, parameters, handler, resource}`) to spread into an agent; `close()` shuts the transport down.",
+      },
+      example: `
+// El propio gateway MCP de OpenFusionAPI como fuente de tools
+const mcp = await createMcpTools({
+  server: "ofapi",
+  url: \$_VAR_MCP_BASE_URL + "/api/system/mcp/server/prd",
+  headers: $_VAR_MCP_HEADERS_JSON ? JSON.parse(\$_VAR_MCP_HEADERS_JSON) : undefined,
+});
+
+try {
+  const runtime = createBatteriesRuntime({
+    provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+    extraTools: mcp.tools,
+  });
+
+  const envelope = await runtime.send({
+    scopeId: "telegram:chat-42",
+    text: "List the apps and tell me which one has an endpoint that returns the time.",
+  });
+
+  $_RETURN_DATA_ = envelope;
+} finally {
+  await mcp.close();
+}
       `
     },
 

@@ -31,7 +31,7 @@ Creates an AgentKit agent already configured with the standard tool set (`calcul
 *   `speak` <object> **Optional**. Supertonic local TTS. Requires `{ baseUrl, ... }` or `{ speaker }`.
 *   `extraTools` <array> **Optional**. Default: `[]`. Additional tool definitions created by the caller.
 *   `tools` <array> **Optional**. Default: `[]`. Alias of `extraTools` (both arrays are concatenated).
-*   `agentOptions` <object> **Optional**. Remaining `createAgent` options: `limits`, `clarification`, `onEvent`, `onPermissionAsk`, `permissions`, `summarizer`, `context`.
+*   `agentOptions` <object> **Optional**. Remaining `createAgent` options: `limits`, `clarification`, `onEvent`, `onPermissionAsk`, `permissions`, `summarizer`, `context`. `limits: "auto"` (AgentKit >= 1.5.0) derives the timeouts from the model/host the provider already knows.
 
 *   Returns: <object> Agent object returned by `createAgent`, with a `createSession(options?)` method that returns an `AgentSession`.
 
