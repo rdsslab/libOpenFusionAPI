@@ -290,10 +290,10 @@ hasPermission({env:{prd:{users:{"*":true}}}}, 'prd', 'users', 'read')  // → FA
 
 ```javascript
 const DEFAULT_USERS = [
-  { username: "superopenfusionapi", password: "Sup3r@0penFusion!", systemAdmin: true },
-  { username: "admin", password: "Adm1n@0penFusion!", systemAdmin: true },
-  { username: "client_api", password: "Cl13nt@0penFusion!" },
-  { username: "demo", password: "D3m0@0penFusion!" },
+  { username: "superopenfusionapi", password: "<RETIRADA>", systemAdmin: true },
+  { username: "admin", password: "<RETIRADA>", systemAdmin: true },
+  { username: "client_api", password: "<RETIRADA>" },
+  { username: "demo", password: "<RETIRADA>" },
 ];
 ```
 
