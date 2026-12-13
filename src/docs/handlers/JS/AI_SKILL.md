@@ -201,6 +201,35 @@ const runtime = createBatteriesRuntime({
 $_RETURN_DATA_ = await runtime.send({ scopeId: "telegram:chat-42", text: "What is 2 + 2?" });
 ```
 
+### Ollama context overflow (AgentKit >= 1.6.0)
+
+An Ollama context-400 (`request (N tokens) exceeds the available context size (M tokens)`) is a
+recoverable provider error, not a generic `PROVIDER_PROTOCOL`: read `PROVIDER_CONTEXT_OVERFLOW` and
+its `details` instead of parsing the message.
+
+- `details: { httpStatus, requestedTokens, servedTokens }` (the token numbers come from the provider
+  message when the Ollama version exposes them); every HTTP provider error also carries
+  `details.httpStatus`.
+- `await provider.loadedContext()` returns `{ loaded, contextLength, model }` for the instance that is
+  **really** loaded (`GET /api/ps`); it is best-effort and never throws. `/api/show` gives the model
+  maximum, not what is served.
+- `await provider.ensureContext(numCtx)` unloads the model (`POST /api/generate`, `keep_alive: 0`)
+  when it serves less than requested, so the next call reloads with that `num_ctx`. Returns
+  `{ reloaded, servedContext }`.
+- `createOllamaProvider({ contextMismatch: "reload" })` opt-in auto-heal: one unload + one retry; if
+  it fails again you get `PROVIDER_CONTEXT_OVERFLOW` with `details.reloaded: true`. The default is
+  `"error"`: the host decides whether to compact, raise `num_ctx` or reload.
+
+Since AgentKit 1.6.1 the provider sends model parameters (`num_ctx`, `num_predict`, `repeat_penalty`,
+...) nested in `body.options`, which is where `/api/chat` reads them. Before 1.6.1 they were
+flattened to the request root and Ollama ignored them silently (the model ran at its default
+context, ~2 050 tokens observed). `keep_alive`, `format` and `think` stay at the root; an
+already-nested `options` object is still accepted (merged, documented flat keys win).
+
+`limits.retainAttachmentBytes` (default `false`) keeps attachment bytes out of the persisted state.
+Set it to `true` only when a restored session must re-send the images: since 1.6.1 the state really
+persists them as `bytesBase64` (before, the flag allocated memory but the state dropped the bytes).
+
 ### MCP servers (`createMcpTools`, AgentKit >= 1.4.0)
 
 `createMcpTools` is the **MCP bridge**: it connects to an MCP server and maps its tools onto the

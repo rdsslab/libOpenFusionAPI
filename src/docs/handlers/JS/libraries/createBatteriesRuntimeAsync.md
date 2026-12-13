@@ -12,6 +12,7 @@ Same as `createBatteriesRuntime` but with `limits: "auto"` fully applied: it fir
 - It exists because `createBatteriesRuntime` resolves `limits: "auto"` synchronously, in its constructor: it cannot see the detection the core performs lazily on the first turn of a session. This variant refreshes BEFORE resolving, so the numbers match the real model (e.g. a 4B model on a CPU-only host gets 600 s) instead of the safe-default profile.
 - The refresh is best-effort: if the Ollama endpoint is down or the provider cannot refresh, it falls back to the safe-default profile and **never throws**.
 - With an explicit `limits` object it is exactly equivalent to `createBatteriesRuntime` (no detection runs in that case).
+- Since AgentKit 1.6.1 the model parameters of `createOllamaProvider({ options })` (`num_ctx`, `num_predict`, `repeat_penalty`, ...) really reach Ollama (nested in `body.options`): in 1.5.x/1.6.0 they were flattened to the request root and Ollama silently ignored them, so the served context could be much smaller than the detected one.
 
 **Agent Guidance**
 

@@ -22,6 +22,22 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.4.1] - 2026-12-12
+
+### Changed
+
+- **JS Handler – `@rdsslab/agentkit` 1.5.0 → 1.6.1 (`0564eec`)**: actualización de dependencia sin cambios en la superficie del sandbox. Las variables expuestas y sus firmas son las mismas que en 16.4.0; `Object.keys(agentKit)` no cambia. Lo nuevo vive en las instancias del provider Ollama y en el estado de la sesión.
+- **Diagnóstico de contexto de Ollama (1.6.0)**: un 400 de contexto ya no llega como `PROVIDER_PROTOCOL` genérico, sino como `PROVIDER_CONTEXT_OVERFLOW` (recuperable) con `details: { httpStatus, requestedTokens, servedTokens }`; todos los errores HTTP del provider llevan `details.httpStatus`. `provider.loadedContext()` devuelve lo que la instancia **realmente cargada** sirve (`/api/ps`, *best-effort*, nunca lanza) y `provider.ensureContext(numCtx)` descarga el modelo (`keep_alive: 0`) para que la siguiente llamada recargue con ese `num_ctx`. `createOllamaProvider({ contextMismatch: "reload" })` (opt-in; por defecto `"error"`) añade una descarga + un reintento, y un segundo fallo informa `details.reloaded: true`.
+- **Parámetros de modelo de Ollama (1.6.1)**: `createOllamaProvider({ options })` enviaba `num_ctx`, `num_predict`, `repeat_penalty`, etc. en la raíz del body, donde `/api/chat` no los lee: Ollama los ignoraba en silencio y servía su contexto por defecto (~2 050 tokens observados frente a los 17 012 configurados), anulando también la autocura de 1.6.0. Ahora van anidados en `body.options`; `keep_alive`, `format` y `think` siguen en la raíz, y un `options` ya anidado se sigue aceptando (se fusiona; las claves planas documentadas ganan). `provider.options` (usado por el núcleo para el presupuesto de contexto) no cambia.
+- **`limits.retainAttachmentBytes` (1.6.1)**: el flag ya es real. Con `true`, el estado persistido conserva los bytes de los adjuntos como `bytesBase64` (junto a `mimeType`/`sha256`); por defecto (`false`) siguen sin salir del proceso. Antes llenaba memoria pero el estado los descartaba siempre.
+- **Empaquetado (1.6.0)**: `compose/batteries-runtime.js` es el entry point único del dominio «baterías» y re-exporta también `createBatteriesAgent`/`createBatteriesTools`. El sandbox mantiene sus imports actuales (`tools/batteries.js` para agent/tools), así que no hay cambio de ruta ni riesgo de import estático roto.
+
+### Docs
+
+- `src/docs/dependencies/agentkit.md`, `src/docs/handlers/JS/AI_SKILL.md`, `src/docs/handlers/JS/README.md`, metadatos de `functionVars.js` y `AGENTS.md` sincronizados con 1.6.1; páginas de librerías regeneradas con `npm run docs:js-api`.
+
+---
+
 ## [16.4.0] - 2026-12-12
 
 ### Added

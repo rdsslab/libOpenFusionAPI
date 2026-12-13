@@ -20,14 +20,14 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 ## Current Contract Snapshot (High Impact)
 
-- **Verified version in this repository:** `1.5.0`.
+- **Verified version in this repository:** `1.6.1` (`0564eec`).
 - `agentKit` is the namespace import of the package core (`import * as agentKit from "@rdsslab/agentkit"`). Only core exports appear there: `createAgent`, `AgentSession`, providers, contracts and runtime utilities.
 - **Off-core helpers are separate sandbox variables**, because they live under `tools/` and are not re-exported by the package index:
 
 | Sandbox variable | Package path | Purpose |
 |---|---|---|
 | `createBatteriesAgent` | `tools/batteries.js` | Creates an agent with the standard tool set already registered. |
-| `createBatteriesRuntime` | `compose/batteries-runtime.js` (since 1.3.0; before: `tools/batteries.js`) | Creates a runtime (multi-scope `send()`) with the standard tool set registered. |
+| `createBatteriesRuntime` | `compose/batteries-runtime.js` (since 1.3.0; before: `tools/batteries.js`) | Creates a runtime (multi-scope `send()`) with the standard tool set registered. Since 1.6.0 `compose/` is the single "batteries" entry point: it also re-exports `createBatteriesAgent`/`createBatteriesTools` (the sandbox keeps importing them from `tools/batteries.js`). |
 | `createBatteriesRuntimeAsync` | `compose/batteries-runtime.js` (since 1.5.0) | Same as above, refreshing the real provider capabilities first: complete `limits: "auto"`. |
 | `autoLimitsFromProvider` | `compose/batteries-runtime.js` (since 1.5.0) | Synchronously derives limits from what the provider already knows (safe-default without prior detection). |
 | `createBatteriesTools` | `tools/batteries.js` | Returns only the standard tool array for `createAgent`/`createRuntime`. |
@@ -41,6 +41,8 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 - `createBatteriesRuntime({ provider, ... })` returns the `createRuntime` shape (`send`, `getSession`, `deleteScope`, `sweepNow`, `close`, `stats`). Scope each conversation with `scopeId` on every `send()`; remaining options (`store`, `queue`, `lifecycle`, `hooks`, `system`, ...) are forwarded to `createRuntime`.
 - **1.3.0**: the injectable `web_search` `search` interface receives the tool context as a second argument (`{scopeId, sessionId, messageId, callId, signal}`), so a provider can attribute/capture searches per conversation. Providers that ignore it keep working. The dead `fetchPages` option of `createWebSearchTool` was removed (never read).
 - **1.4.0**: MCP bridge (`tools/mcp/`, depends on the official `@modelcontextprotocol/sdk`). `createMcpTools({ server, url | command, args, env, cwd, headers, timeoutMs, maxTools })` returns `{ tools, warnings, serverInfo, close }`: names are sanitized and ALWAYS prefixed `{server}__{tool}` (a remote server cannot shadow a native tool or `ask_user`), `inputSchema` becomes ajv `parameters`, `annotations` map to `readOnly/destructive/openWorld` (conservative without hints), `isError` becomes a structured `{ error }` payload, and `resource` is `mcp:{server}:{tool}` for permission rules. `maxTools` (32) caps the context window. The URL/command is host-configured, same trust as the provider `baseUrl`: no SSRF guard, and the results are untrusted input.
+- **1.6.0**: Ollama context diagnosis and recovery. A context-overflow 400 no longer arrives as generic `PROVIDER_PROTOCOL`: it is `PROVIDER_CONTEXT_OVERFLOW` (`recoverable`, source `provider`) with `details: { httpStatus, requestedTokens, servedTokens }` (tokens parsed from the provider message when available). Every HTTP error from `postJson`/`getJson` now carries `details.httpStatus`. New provider methods: `loadedContext()` returns what the loaded instance **really** serves (`GET /api/ps`: `{ loaded, contextLength, model }`, best-effort, never throws — `/api/show` only gives the model maximum) and `ensureContext(numCtx)` unloads the model with `POST /api/generate` + `keep_alive: 0` when the served context is smaller, so the next call reloads with the requested `num_ctx` (`{ reloaded, servedContext }`). `createOllamaProvider({ contextMismatch: "error" | "reload" })`: `"reload"` (opt-in) unloads and retries once on that 400; a second failure reports `details.reloaded: true`. The runtime `STATE_CONFLICT` warning in the envelope now includes `details.scopeId`. **Packaging:** `compose/batteries-runtime.js` is the single batteries entry point and also re-exports `createBatteriesTools`/`createBatteriesAgent`.
+- **1.6.1**: two fixes, no declared-API change. `createOllamaProvider` used to flatten `options` to the request root, but `/api/chat` reads model parameters (`num_ctx`, `num_predict`, `repeat_penalty`, ...) **nested** in `body.options`: Ollama ignored them silently and served its default context (17 012 → ~2 050 tokens observed in production), also defeating 1.6.0 auto-healing. Now they go nested; `keep_alive`, `format` and `think` stay at the root; an already-nested `options` object is merged and documented flat keys win. `provider.options` (read by the core for the context budget) is unchanged. `limits.retainAttachmentBytes: true` was a dead knob (the state always dropped the bytes): it is now honored (`bytesBase64` persisted together with `mimeType`/`sha256`); the default `false` still keeps attachment bytes out of the state.
 - **1.5.0**: aligned, self-adjusting timeouts. `providerTimeoutMs` follows (and is clamped by) the turn `timeoutMs`, defaults are both 120 000 ms, and `limits: "auto"` derives them from the model profile (`agentKit.suggestLimits`, `agentKit.suggestLimitsForOllamaModel`, `agentKit.detectHostHints`). **Sandbox exposes the two helpers of `compose/batteries-runtime.js` that the namespace does not include**: `autoLimitsFromProvider(provider)` (synchronous: reads `modelInfo()`/`capabilities()` from memory; without prior detection it returns the safe-default profile, 360 s) and `createBatteriesRuntimeAsync(options)` (the complete auto: it refreshes the real Ollama capabilities first — model size and context window, best-effort, never throws — and then resolves the limits). It exists because `createBatteriesRuntime({ limits: "auto" })` resolves in its constructor and therefore cannot see the detection the core performs lazily on the first turn of a session.
 - Video helpers are honest adapters, not native video analysis: strategy is `frames` (or `frames+stt` with an injected `transcriber`), sampling is uniform and bounded (`maxFrames` 6, `maxDurationSec` 60, `width` 512).
 - **There is no dedicated image-generation or image-analysis helper** in the package. `createImageFromHTML` (already exposed by libOpenFusionAPI) renders HTML/URL to an image buffer.
@@ -51,6 +53,8 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 - Prefer `createBatteriesAgent` when the endpoint needs a ready-to-run agent with standard tools; use `createBatteriesRuntime` for multi-conversation hosts that need `scopeId` isolation; use `createBatteriesTools` when you already manage the agent/session.
 - Use `createMcpTools` to give an agent the tools of an MCP server — the platform's own MCP gateway (`/api/{app}/mcp/server/{env}`) is the natural first candidate. Always `close()` the bridge.
 - With local models prefer `createBatteriesRuntimeAsync({ limits: "auto" })` over invented timeouts (it refreshes the real capabilities first); explicit values always win.
+- On Ollama, treat `PROVIDER_CONTEXT_OVERFLOW` as data, not prose: `details.requestedTokens`/`servedTokens`/`httpStatus` (and `reloaded`) tell you whether to compact, raise `num_ctx` or reload. `loadedContext()` is authoritative for what is served; `contextMismatch: "reload"` gives one automatic unload+retry, but the host still decides.
+- Since 1.6.1 `createOllamaProvider({ options })` parameters actually reach Ollama (nested `body.options`). Do not re-apply the pre-1.6.1 workaround of nesting them by hand in an ad-hoc request builder; passing an already-nested `options` object is still accepted but no longer necessary.
 - Never enable `runCommand`, `transcribeAudio` or `speak` with `true`: they need configuration.
 - For video input, extract frames and send the returned image attachments with `contextText`; never claim native video understanding.
 - Keep the model's vision capability in mind: images are dropped with a `CAPABILITY_UNSUPPORTED` warning when the model cannot see them.
@@ -63,6 +67,9 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 | Namespace contents | Use only `Object.keys(agentKit)` for core exports | Old sandbox exposed `askAgent`, `AgentSession` wrappers, `askIAWithProviderMCP`, etc. (removed in 16.0.0) | `TypeError` / undefined helpers at runtime |
 | Batteries factory | Use `createBatteriesAgent` / `createBatteriesRuntime` / `createBatteriesTools` | Before 1.2.0 the tools had to be wired one by one; `createBatteriesRuntime` was added in 1.2.1 and moved to `compose/` in 1.3.0 | Missing tools in the agent silently, or `undefined` runtime helper |
 | Module paths of off-core helpers | Runtime factory: `compose/batteries-runtime.js`; agent/tools: `tools/batteries.js`; video: `tools/media/frames/index.js`; MCP bridge: `tools/mcp/index.js` | In AgentKit <= 1.2.1 `createBatteriesRuntime` lived in `tools/batteries.js`; the MCP bridge did not exist before 1.4.0 | `TypeError: ... does not provide an export named 'createBatteriesRuntime'`, which breaks the whole `functionVars` import (all JS handlers), not just that variable |
+| Ollama context overflow | Branch on `PROVIDER_CONTEXT_OVERFLOW` + `details.httpStatus/requestedTokens/servedTokens`; inspect with `loadedContext()`; opt into one auto-heal with `contextMismatch: "reload"` | Before 1.6.0 the 400 was `PROVIDER_PROTOCOL` (hosts had to parse the message); `loadedContext`/`ensureContext` did not exist | Treating a context error as a protocol failure, or retrying without unloading: Ollama keeps the already-loaded instance and the host stays poisoned |
+| Ollama model parameters | Pass them in `createOllamaProvider({ options: { num_ctx, num_predict, ... } })`; since 1.6.1 they are sent nested where `/api/chat` reads them | Before 1.6.1 they were flattened to the request root and Ollama silently ignored them (served context much smaller than configured/detected) | Believing `num_ctx`/`num_predict` are applied when the model runs at its default context |
+| Attachment bytes in state | Keep the default `limits.retainAttachmentBytes: false` unless a restored session must re-send the images | In 1.6.0 the flag filled memory but the state always dropped the bytes; 1.6.1 honors it (`bytesBase64`) | Braces for a memory cost that buys nothing (<= 1.6.0), or a state that unexpectedly carries image bytes (1.6.1 with the flag on) |
 | Timeouts of a turn | `createBatteriesRuntimeAsync({ limits: "auto" })` for full auto, `autoLimitsFromProvider` to inspect, or explicit `timeoutMs`/`providerTimeoutMs` | `createBatteriesRuntime({ limits: "auto" })` resolves synchronously: without prior detection it silently returns the safe-default profile | Believing the numbers are model-derived when they are the conservative default |
 | Opt-in tools | Pass a config object (`{ allowedBinaries }`, `{ baseUrl }`, prebuilt speaker/transcriber) | `true` on those tools is invalid | `TypeError` at agent construction |
 | Video helpers | `createVideoFrameExtractor` + `prepareVideoAttachments` | Old sandbox exposed `extractVideoFrames` / `describeMediaSupport` (removed) | Endpoint migrated to a helper that no longer exists |
@@ -72,16 +79,16 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 ## Verification Metadata
 
 - Last verified date: 2026-12-12
-- Verified package version in this repository: `@rdsslab/agentkit` 1.5.0 (`0e01a40`)
-- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `tools/batteries.js`, `tools/media/frames/README.md`)
+- Verified package version in this repository: `@rdsslab/agentkit` 1.6.1 (`0564eec`)
+- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `src/index.js`, `src/providers/ollama.js`, `compose/batteries-runtime.js`, `tools/batteries.js`, `tools/mcp/index.js`, `tools/media/frames/README.md`)
 - Verified by: libOpenFusionAPI maintenance workflow
 
 ## Change Response Playbook
 
 When AgentKit changes:
 
-1. Re-check `Object.keys(agentKit)` and the `tools/` tree in the installed version.
+1. Re-check `Object.keys(agentKit)`, the `tools/`/`compose/` tree and the provider option surface in the installed version.
 2. Update `src/lib/server/functionVars.js` (metadata + `fn`) and regenerate the JS library docs.
 3. Refresh this contract snapshot and `src/docs/handlers/JS/AI_SKILL.md`.
-4. Run `node dev/test/agentkit_batteries_functionvars_test.js`.
-5. Add a CHANGELOG entry under `Unreleased`.
+4. Run `node dev/test/agentkit_batteries_functionvars_test.js` and `node dev/test/agentkit_mcp_functionvars_test.js`.
+5. Add a CHANGELOG entry under `Unreleased` (bump the version only when the sandbox surface or documented behavior changes for endpoint authors).
