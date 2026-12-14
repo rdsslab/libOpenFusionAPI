@@ -20,6 +20,14 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **JS Handler – `@rdsslab/agentkit` 1.7.0 (`a63a1ca`) → 1.7.4 (`d625ee7`)**: actualización aditiva, sin cambios en la superficie del sandbox (`Object.keys(agentKit)` intacto, mismas variables/fábricas expuestas y mismas rutas de import: `tools/batteries.js`, `compose/batteries-runtime.js`, `tools/mcp/index.js`, `tools/media/frames/index.js`). Cambios internos del paquete (1.7.1-1.7.4): higiene de compactación/resumen (un solo OBJETIVO/CLAVES, saneo de instrucciones, TTL de claves arrastradas, marcas de procedencia), redacción quirúrgica de `markMessage(id,{q:1})` (`SUMMARY_REDACTED`), y resumen delimitado por ambos lados. Nuevas opciones aditivas en `send()` (ya disponibles en los objetos runtime/session que expone el sandbox): `hostPrefix` (andamiaje efímero, no se persiste en historial/resumen) y `confirm(envelope)` (rechazo antes del commit → `RESPONSE_REJECTED`, sin envenenar historial/compactación). `runtime.send()` reenvía ambas.
+
+### Docs
+
+- `AGENTS.md`, `src/docs/dependencies/agentkit.md`, `src/docs/handlers/JS/AI_SKILL.md` y `src/docs/handlers/JS/README.md` actualizados a 1.7.4 (`d625ee7`) y documentan `hostPrefix`/`confirm`.
+
 ---
 
 ## [16.4.3] - 2026-12-13

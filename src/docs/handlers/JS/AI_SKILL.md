@@ -208,6 +208,19 @@ const runtime = createBatteriesRuntime({
 $_RETURN_DATA_ = await runtime.send({ scopeId: "telegram:chat-42", text: "What is 2 + 2?" });
 ```
 
+Since AgentKit 1.7.4 (additive, no sandbox-surface change), `send()` also accepts:
+- `hostPrefix` (string): ephemeral host scaffold prepended to the model turn but **not** persisted as conversation/history/summary (stored only as metadata). Use it for per-turn instructions instead of baking them into `text`.
+- `confirm(envelope) => bool|Promise<bool>`: runs before commit; return `false` (or throw) to reject the assistant answer without committing it (`RESPONSE_REJECTED` warning, no history/summary poisoning).
+
+```javascript
+$_RETURN_DATA_ = await runtime.send({
+  scopeId: "chat-1",
+  text: "user question",
+  hostPrefix: "Call web_search now.",
+  confirm: (env) => env.status === "completed",
+});
+```
+
 ### Turn control: forcing a tool and closing a turn (AgentKit >= 1.7.0)
 
 Small models often ignore a “use the search tool” instruction in the system prompt. Since AgentKit
