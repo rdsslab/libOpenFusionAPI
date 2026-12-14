@@ -22,6 +22,23 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.4.2] - 2026-12-13
+
+### Changed
+
+- **JS Handler – `@rdsslab/agentkit` 1.6.1 → 1.7.0 (`14eaa8f`)**: actualización aditiva y *opt-in*; la superficie del sandbox no cambia (mismas variables y firmas, `Object.keys(agentKit)` intacto). Las capacidades nuevas se usan a través de los objetos `runtime`/`session` y de opciones ya documentadas.
+- **Forzar una tool en el turno (1.7.0)**: `session.send()`/`runtime.send()` aceptan `requireTool` (nombre de una tool registrada) y `requireToolRounds` (default 1). Durante esas rondas el menú de tools se filtra a esa única tool; si el modelo no la llama se inyecta un aviso de sistema y se reintenta una vez, y un turno que sigue sin llamarla termina con el warning `REQUIRE_TOOL_UNMET`. Un nombre no registrado o unas rondas inválidas fallan con `INPUT_INVALID` antes de gastar el turno (Ollama no soporta `tool_choice`: lo impone el kit).
+- **Respuesta final sin tools (1.7.0)**: `limits.finalAnswerWithoutTools: true` (`false` por defecto) hace **una** llamada final con `tools: []` al agotarse `maxToolRounds`, para que el modelo redacte con lo obtenido; el turno sigue marcado `TOOL_LIMIT_ROUNDS` y un fallo mantiene el comportamiento previo.
+- **Fingerprint sin nombres de tools (1.7.0)**: `createRuntime({ fingerprint: { includeTools: false } })` deja los nombres de tools fuera del `policyFingerprint`, así recortar/ampliar el juego no dispara `SESSION_RESET` (default `true`; el modo forma parte del estado persistido y activarlo a mitad de scope resetea una vez).
+- **Adjuntos descartados (1.7.0)**: `ATTACHMENTS_TRUNCATED.details` añade `reason` (`maxAttachmentsPerMessage` | `maxAttachmentBytesPerMessage`) y `droppedNames` (máx. 10), para recortar y reintentar sin adivinar qué cayó.
+
+### Docs
+
+- `src/docs/dependencies/agentkit.md`, `src/docs/handlers/JS/AI_SKILL.md`, `src/docs/handlers/JS/README.md`, metadatos de `functionVars.js` y `AGENTS.md` sincronizados con 1.7.0; páginas de librerías regeneradas.
+- `dev/test/agentkit_batteries_functionvars_test.js` cubre que las opciones de 1.7.0 llegan al runtime del sandbox (`requireTool` inválido → `INPUT_INVALID`, `finalAnswerWithoutTools` y `fingerprint.includeTools` aceptados).
+
+---
+
 ## [16.4.1] - 2026-12-12
 
 ### Changed

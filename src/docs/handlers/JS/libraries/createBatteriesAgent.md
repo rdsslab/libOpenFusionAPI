@@ -13,6 +13,7 @@ Creates an AgentKit agent already configured with the standard tool set (`calcul
 - `runCommand`, `transcribeAudio` and `speak` are disabled by default and require a configuration object: `runCommand` needs e.g. `{ allowedBinaries: [...] }`; `transcribeAudio`/`speak` need `{ baseUrl, ... }` or a prebuilt `transcriber`/`speaker`.
 - `extraTools` (and its alias `tools`) appends your own tool definitions; `agentOptions` forwards the remaining `createAgent` options (`limits`, `clarification`, `onEvent`, `permissions`, etc.).
 - Returns the same object as `createAgent`: call `agent.createSession()` to obtain an `AgentSession` with `send()`.
+- Since AgentKit 1.7.0 `session.send({ text, requireTool, requireToolRounds })` filters the tool menu to that single tool while it is required (unknown name → `INPUT_INVALID`; never calling it → `REQUIRE_TOOL_UNMET`), and `limits.finalAnswerWithoutTools: true` adds one final tools-free call when `maxToolRounds` is exhausted.
 
 **Agent Guidance**
 

@@ -12,6 +12,7 @@ Creates an AgentKit runtime already configured with the standard tool set (`calc
 - Returns a runtime (not an Agent): use it for multi-conversation hosts (Telegram/Slack bots) and scope state with `scopeId` on each `send()`.
 - Each tool accepts `true` (enable with defaults), `false`/`null` (disable) or an options object forwarded to that tool's factory. `runCommand`, `transcribeAudio` and `speak` are disabled by default and require explicit configuration.
 - `runtimeOptions` forwards the remaining `createRuntime` options (`store`, `queue`, `lifecycle`, `hooks`, `fingerprint`, `createAgentFor`, `limits`, `clarification`, `permissions`, `summarizer`, `context`, `system`, `onEvent`, etc.).
+- Since AgentKit 1.7.0 `runtime.send({ scopeId, text, requireTool, requireToolRounds })` filters the menu to that single tool while it is required (unknown name → `INPUT_INVALID`; never calling it → `REQUIRE_TOOL_UNMET`), `limits.finalAnswerWithoutTools: true` adds one final tools-free call when `maxToolRounds` is exhausted, and `fingerprint: { includeTools: false }` keeps tool-set changes from triggering `SESSION_RESET`.
 
 **Agent Guidance**
 

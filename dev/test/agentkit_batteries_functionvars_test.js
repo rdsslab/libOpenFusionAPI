@@ -55,6 +55,33 @@ async function main() {
   }
   await runtime.close();
 
+  // AgentKit 1.7.0: las opciones nuevas llegan al runtime del sandbox.
+  // requireTool invalido falla ANTES del turno; el fingerprint y la respuesta
+  // final sin tools se aceptan tal cual (aditivos/opt-in).
+  const turnControlRuntime = fns.createBatteriesRuntime.fn({
+    provider,
+    webSearch: false,
+    limits: { finalAnswerWithoutTools: true },
+    fingerprint: { includeTools: false },
+  });
+  await assert.rejects(
+    () => turnControlRuntime.send({ scopeId: "s1", text: "hola", requireTool: "missing_tool" }),
+    (error) => error?.code === "INPUT_INVALID",
+    "requireTool con un nombre no registrado debe fallar con INPUT_INVALID",
+  );
+  const forced = await turnControlRuntime.send({
+    scopeId: "s1",
+    text: "2 + 2",
+    requireTool: "calculator",
+    requireToolRounds: 2,
+  });
+  assert.equal(forced.envelope.status, "completed", "el turno con requireTool termina aunque el modelo no llame la tool");
+  assert.ok(
+    (forced.envelope.warnings || []).some((warning) => warning.code === "REQUIRE_TOOL_UNMET"),
+    "si el modelo no llama la tool exigida, el warning REQUIRE_TOOL_UNMET viaja en el envelope",
+  );
+  await turnControlRuntime.close();
+
   // Límites "auto": la variante SYNC solo ve lo que el provider ya sabe en
   // memoria (safe-default sin detección), mientras que la async refresca antes
   // las capacidades reales (best-effort: un endpoint caído nunca lanza).
@@ -115,6 +142,7 @@ async function main() {
       safeLimitsWhenUndetected: fns.autoLimitsFromProvider.fn(provider).timeoutMs,
       detectedProfile: "4B/32k -> 600s",
       asyncRuntimeWithFailedDetection: true,
+      turnControl: { requireToolInputInvalid: true, requireToolUnmet: true, finalAnswerWithoutTools: true, fingerprintWithoutTools: true },
       defaultTools: tools.map((tool) => tool.name).sort(),
       videoStrategy: extractor.strategy,
       attachments: prepared.attachments.length,

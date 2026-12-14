@@ -13,6 +13,7 @@ Same as `createBatteriesRuntime` but with `limits: "auto"` fully applied: it fir
 - The refresh is best-effort: if the Ollama endpoint is down or the provider cannot refresh, it falls back to the safe-default profile and **never throws**.
 - With an explicit `limits` object it is exactly equivalent to `createBatteriesRuntime` (no detection runs in that case).
 - Since AgentKit 1.6.1 the model parameters of `createOllamaProvider({ options })` (`num_ctx`, `num_predict`, `repeat_penalty`, ...) really reach Ollama (nested in `body.options`): in 1.5.x/1.6.0 they were flattened to the request root and Ollama silently ignored them, so the served context could be much smaller than the detected one.
+- Since AgentKit 1.7.0 the returned runtime supports `send({ scopeId, text, requireTool, requireToolRounds })`, `limits.finalAnswerWithoutTools` and `fingerprint: { includeTools: false }` (same contract as `createBatteriesRuntime`).
 
 **Agent Guidance**
 

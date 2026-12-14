@@ -201,6 +201,37 @@ const runtime = createBatteriesRuntime({
 $_RETURN_DATA_ = await runtime.send({ scopeId: "telegram:chat-42", text: "What is 2 + 2?" });
 ```
 
+### Turn control: forcing a tool and closing a turn (AgentKit >= 1.7.0)
+
+Small models often ignore a “use the search tool” instruction in the system prompt. Since AgentKit
+1.7.0 the host can force a registered tool for a turn:
+
+```javascript
+const result = await runtime.send({
+  scopeId: "telegram:chat-42",
+  text: "Busca el precio del dolar y responde.",
+  requireTool: "web_search",
+  requireToolRounds: 2, // default 1
+});
+const unmet = (result.envelope.warnings || []).some((w) => w.code === "REQUIRE_TOOL_UNMET");
+```
+
+- During `requireToolRounds` rounds the tool menu is filtered to that single tool. If the model does
+  not call it, one system nudge is injected and the turn retried once; if it still does not call it,
+  the turn ends with the model text and the `REQUIRE_TOOL_UNMET` warning.
+- `requireTool` must be a registered tool name and `requireToolRounds` an integer >= 1; otherwise the
+  turn fails with `INPUT_INVALID` before spending model time. Ollama has no `tool_choice`: this is
+  enforced by the kit, not the provider.
+- `limits.finalAnswerWithoutTools: true` (default `false`): when `maxToolRounds` is exhausted, make
+  ONE final call with `tools: []` so the model writes an answer with what it already has. The turn
+  stays `TOOL_LIMIT_ROUNDS`; a failed/empty final call keeps the previous behavior.
+- `createRuntime({ fingerprint: { includeTools: false } })`: tool names no longer participate in the
+  session fingerprint, so trimming/extending the tool set does not trigger `SESSION_RESET`. The
+  default is `true`; the mode is part of the persisted state (enabling it mid-scope resets once).
+- `ATTACHMENTS_TRUNCATED.details` adds `reason` (`maxAttachmentsPerMessage` |
+  `maxAttachmentBytesPerMessage`) and `droppedNames` (max 10), so a host can trim and retry instead of
+  guessing which attachments were dropped.
+
 ### Ollama context overflow (AgentKit >= 1.6.0)
 
 An Ollama context-400 (`request (N tokens) exceeds the available context size (M tokens)`) is a
