@@ -22,6 +22,20 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.4.3] - 2026-12-13
+
+### Changed
+
+- **JS Handler – `@rdsslab/agentkit` 1.7.0 → 1.7.0 (`a63a1ca`)**: correcciones del mismo release, aditivas; no hay variables ni firmas nuevas en el sandbox (`Object.keys(agentKit)` intacto).
+- **`web_search` con URLs citables (1.7.0, `a63a1ca`)**: el tool por defecto desenvuelve los redirects de Bing (`https://www.bing.com/ck/a?...&u=a1<base64url>` y `u=<percent-encoded>`) al destino real y descarta los wrappers sin destino válido. Esos wrappers responden 200 con una página de redirección JavaScript y sin contenido, así que citarlos no servía y `fetch_page` no extraía nada (el modelo repetía la búsqueda hasta agotar rondas). `autoWebSearch` ahora cae a DuckDuckGo cuando Bing no deja filas utilizables, no solo cuando devuelve cero resultados.
+- **`EMPTY_RESPONSE` con texto en blanco (1.7.0, `a63a1ca`)**: el texto final se evalúa con `trim()`; un turno con solo espacios (`"\n"`, `" "`) ya no añade un bloque de texto invisible y sí emite el warning.
+
+### Docs
+
+- `src/docs/dependencies/agentkit.md`, `src/docs/handlers/JS/AI_SKILL.md`, `src/docs/handlers/JS/README.md`, metadatos de `functionVars.js` y `AGENTS.md` documentan las correcciones de `a63a1ca`; páginas de librerías regeneradas.
+
+---
+
 ## [16.4.2] - 2026-12-13
 
 ### Changed

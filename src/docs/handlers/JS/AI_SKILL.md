@@ -153,6 +153,13 @@ Since AgentKit 1.3.0, an injected `webSearch.search` provider receives the tool 
 argument (`{ scopeId, sessionId, messageId, callId, signal }`), so results can be validated per
 conversation. Providers that ignore that argument keep working unchanged.
 
+Since AgentKit 1.7.0 (`a63a1ca`), the default `web_search` unwraps Bing's
+`bing.com/ck/a?...&u=...` redirect wrappers to the real destination and drops wrappers without a
+valid target; if Bing yields no usable rows, `autoWebSearch` falls back to DuckDuckGo. Those
+wrappers return 200 with an empty JavaScript redirect page, so citing them was useless and
+`fetch_page` extracted nothing. The same fix makes `EMPTY_RESPONSE` ignore whitespace-only text
+(`"\n"`, `" "`): no invisible text block is added and the warning is emitted.
+
 Since AgentKit 1.5.0, `limits` accepts the string `"auto"`: the turn/provider deadlines are derived
 from the model profile the provider already knows (CPU hosts stay conservative; an explicit
 `timeoutMs` always wins). Useful with local Ollama models, whose generations are real work and not a
