@@ -223,7 +223,7 @@ $_RETURN_DATA_ = await runtime.send({
 
 ### Turn control: forcing a tool and closing a turn (AgentKit >= 1.7.0)
 
-Small models often ignore a “use the search tool” instruction in the system prompt. Since AgentKit
+Small models often ignore a "use the search tool" instruction in the system prompt. Since AgentKit
 1.7.0 the host can force a registered tool for a turn:
 
 ```javascript
@@ -242,15 +242,58 @@ const unmet = (result.envelope.warnings || []).some((w) => w.code === "REQUIRE_T
 - `requireTool` must be a registered tool name and `requireToolRounds` an integer >= 1; otherwise the
   turn fails with `INPUT_INVALID` before spending model time. Ollama has no `tool_choice`: this is
   enforced by the kit, not the provider.
-- `limits.finalAnswerWithoutTools: true` (default `false`): when `maxToolRounds` is exhausted, make
-  ONE final call with `tools: []` so the model writes an answer with what it already has. The turn
-  stays `TOOL_LIMIT_ROUNDS`; a failed/empty final call keeps the previous behavior.
+- `limits.finalAnswerWithoutTools: true` (default `true` since 1.8.0, was `false`): when `maxToolRounds`
+  is exhausted, make ONE final call with `tools: []` so the model writes an answer with what it already
+  has. The turn stays `TOOL_LIMIT_ROUNDS` with `statusReason: "tool_limit"`; a failed/empty final call
+  keeps the previous behavior. Set `false` to restore the legacy D-08 behavior (the turn ends with the
+  tool-calling text, possibly empty).
 - `createRuntime({ fingerprint: { includeTools: false } })`: tool names no longer participate in the
   session fingerprint, so trimming/extending the tool set does not trigger `SESSION_RESET`. The
   default is `true`; the mode is part of the persisted state (enabling it mid-scope resets once).
 - `ATTACHMENTS_TRUNCATED.details` adds `reason` (`maxAttachmentsPerMessage` |
   `maxAttachmentBytesPerMessage`) and `droppedNames` (max 10), so a host can trim and retry instead of
   guessing which attachments were dropped.
+
+### Actionable envelope fields (AgentKit >= 1.8.0)
+
+The result envelope now carries structured, machine-readable turn state so a bridge host can decide
+what to surface without parsing warning strings. All additions are **additive** (envelope v2 version
+unchanged).
+
+- **`statusReason`** + **`statusDetail`**: structured reason for the turn outcome.
+  Values: `"timeout"`, `"tool_limit"`, `"empty"`, `"cancelled"`, `"provider_error"`,
+  `"context_overflow"`, `"rejected"`. Use `agentKit.STATUS_REASON` for the constants.
+- **`rejected`** / **`rejectReason`**: when `confirm(envelope)` returns `false` (or throws),
+  `rejected: true` and `rejectReason` is `"confirm_false"` or `"confirm_threw"`. The
+  `RESPONSE_REJECTED` warning is also emitted. The assistant message is **not committed** to history.
+- **`sources`**: stable array of source objects `{ id, tool, callId, round, url?, title?, snippet? }`
+  derived from tool executions and declared `json` blocks. JSON blocks in `content` carry
+  `sourceIds` (max 32) linking back to this index.
+- **`limits.attachmentOverflow: "reject"`** (default `"truncate"`): when the message exceeds
+  `maxAttachmentsPerMessage` or `maxAttachmentBytesPerMessage`, throw `ATTACHMENTS_OVERFLOW`
+  **before** calling the provider. The host can trim and retry without spending a model round.
+- **`limits.garbledText: "warn"`** (default `"off"`): opt-in conservative detector; adds
+  `RESPONSE_GARBLED` warning when the final text is incoherent (replacement chars, control chars,
+  or mixed scripts with very low space ratio). The host decides whether to deliver the text.
+- **`session.limits`** / **`runtime.limits()`**: read-only copy of effective limits for preflight
+  decisions (e.g., check `maxAttachmentsPerMessage` before sending a large message).
+- **`EMPTY_RESPONSE`**: now covers whitespace-only text (`trim().length === 0`); exposes
+  `statusReason: "empty"` with `statusDetail` (includes `toolExecutions` count and `outcome`).
+
+```javascript
+// Example: preflight attachment check using runtime.limits()
+const runtime = createBatteriesRuntime({ provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }) });
+const { maxAttachmentsPerMessage, maxAttachmentBytesPerMessage } = runtime.limits();
+if (attachments.length > maxAttachmentsPerMessage) {
+  $_RETURN_DATA_ = { error: "too many attachments", limit: maxAttachmentsPerMessage };
+} else {
+  const result = await runtime.send({ scopeId: "chat-1", text: "Analyze these", attachments });
+  if (result.envelope.statusReason === "tool_limit") {
+    // The model exhausted rounds; finalAnswerWithoutTools already ran (default true)
+  }
+  $_RETURN_DATA_ = result.envelope;
+}
+```
 
 ### Ollama context overflow (AgentKit >= 1.6.0)
 

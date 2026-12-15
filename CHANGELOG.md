@@ -18,15 +18,19 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
-## [Unreleased]
+## [16.5.0] - 2026-12-15
 
 ### Changed
 
-- **JS Handler – `@rdsslab/agentkit` 1.7.0 (`a63a1ca`) → 1.7.4 (`d625ee7`)**: actualización aditiva, sin cambios en la superficie del sandbox (`Object.keys(agentKit)` intacto, mismas variables/fábricas expuestas y mismas rutas de import: `tools/batteries.js`, `compose/batteries-runtime.js`, `tools/mcp/index.js`, `tools/media/frames/index.js`). Cambios internos del paquete (1.7.1-1.7.4): higiene de compactación/resumen (un solo OBJETIVO/CLAVES, saneo de instrucciones, TTL de claves arrastradas, marcas de procedencia), redacción quirúrgica de `markMessage(id,{q:1})` (`SUMMARY_REDACTED`), y resumen delimitado por ambos lados. Nuevas opciones aditivas en `send()` (ya disponibles en los objetos runtime/session que expone el sandbox): `hostPrefix` (andamiaje efímero, no se persiste en historial/resumen) y `confirm(envelope)` (rechazo antes del commit → `RESPONSE_REJECTED`, sin envenenar historial/compactación). `runtime.send()` reenvía ambas.
+- **JS Handler – `@rdsslab/agentkit` 1.7.4 (`d625ee7`) → 1.8.0 (`eb9eb32`)**: actualización aditiva (envelope v2 sin bump de versión); la superficie del sandbox no cambia (`Object.keys(agentKit)` intacto, mismas variables/fábricas expuestas). **Nuevos campos del envelope**: `statusReason`/`statusDetail` (`timeout|tool_limit|empty|cancelled|provider_error|context_overflow|rejected`), `rejected`/`rejectReason` (`confirm_false|confirm_threw`), `sources` (índice estable de fuentes del turno con `url`/`title`/`snippet` y `sourceIds` en bloques json). **Nuevos límites/opciones**: `limits.attachmentOverflow: "reject"` lanza `ATTACHMENTS_OVERFLOW` antes del provider (default `"truncate"`); `limits.garbledText: "warn"` añade `RESPONSE_GARBLED` (default `"off"`). **Defaults**: `limits.finalAnswerWithoutTools` → `true` (K9; una llamada final sin tools al agotar rondas; `false` restaura D-08); `EMPTY_RESPONSE` expone `statusReason: "empty"` + `statusDetail`. **Nuevos códigos**: error `ATTACHMENTS_OVERFLOW` (input, no recuperable), warning `RESPONSE_GARBLED`. **Exportado** `STATUS_REASON` en el namespace. **Helpers**: `session.limits` getter y `runtime.limits()` method (copia de límites efectivos para preflight). **Pruebas**: 8 nuevas en `tests/issue5.test.js` (K1-K9).
 
 ### Docs
 
-- `AGENTS.md`, `src/docs/dependencies/agentkit.md`, `src/docs/handlers/JS/AI_SKILL.md` y `src/docs/handlers/JS/README.md` actualizados a 1.7.4 (`d625ee7`) y documentan `hostPrefix`/`confirm`.
+- `AGENTS.md`, `src/docs/dependencies/agentkit.md`, `src/docs/handlers/JS/AI_SKILL.md` y `src/docs/handlers/JS/README.md` actualizados a 1.8.0 (`eb9eb32`) y documentan nuevos campos de envelope, límites y opciones.
+
+---
+
+## [Unreleased]
 
 ---
 
