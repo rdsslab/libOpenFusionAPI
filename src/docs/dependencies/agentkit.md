@@ -20,7 +20,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 ## Current Contract Snapshot (High Impact)
 
-- **Verified version in this repository:** `1.10.0` (`236532f`).
+- **Verified version in this repository:** `1.12.0` (`6e7a61d`).
 - `agentKit` is the namespace import of the package core (`import * as agentKit from "@rdsslab/agentkit"`). Only core exports appear there: `createAgent`, `AgentSession`, providers, contracts and runtime utilities.
 - **Off-core helpers are separate sandbox variables**, because they live under `tools/` and are not re-exported by the package index:
 
@@ -31,6 +31,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 | `createBatteriesRuntimeAsync` | `compose/batteries-runtime.js` (since 1.5.0) | Same as above, refreshing the real provider capabilities first: complete `limits: "auto"`. |
 | `autoLimitsFromProvider` | `compose/batteries-runtime.js` (since 1.5.0) | Synchronously derives limits from what the provider already knows (safe-default without prior detection). |
 | `createBatteriesTools` | `tools/batteries.js` | Returns only the standard tool array for `createAgent`/`createRuntime`. |
+| `batteriesSystemPrompt` | `tools/batteries.js` (also re-exported by `compose/batteries-runtime.js`) | Generates the measured default system prompt (English, no phantom tools) from a tools array. |
 | `createVideoFrameExtractor` | `tools/media/frames/index.js` | Extracts bounded JPEG frames from a video with FFmpeg. |
 | `prepareVideoAttachments` | `tools/media/frames/index.js` | Converts extracted frames into AgentKit image attachments + context text. |
 | `createMcpTools` | `tools/mcp/index.js` (since 1.4.0) | Connects to an MCP server (Streamable HTTP or stdio) and maps its tools onto the core contract. |
@@ -70,6 +71,17 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
   - **New warning detail**: `TOOL_SIMULATED_IN_TEXT` includes `attempts`, `tools`, `retried`, `stillSimulated`, `committed`.
   - **New error codes**: none (uses existing `INPUT_INVALID` for validation).
   - **Namespace exports**: `ENVELOPE_LANGUAGES` added.
+- **1.11.0** (additive, issue #15): turn transport controls and capability reporting.
+  - `limits.emptyRetries` (default 0): retry with neutral nudge when turn yields no deliverable text (`RESPONSE_GARBLED`/empty); warning `RESPONSE_RETRIED { attempts, trigger, recovered }`.
+  - `limits.autoTimeoutByAttachments` (default false): when attachments >200kB are sent, reduce turn budget to 150s (only lowers) and warn `TIMEOUT_REDUCED`.
+  - `limits.continuations` (default 0): continue truncated code fences/blocks (structural detection) up to N times; warning `RESPONSE_CONTINUED { attempts, resolved, reasons }`.
+  - `runtime.switchModel(scopeId, { model, keepHistory, provider })` + `createRuntime({ createProvider })`: switch provider/model per scope. `keepHistory: true` (default) keeps conversation (D-05); persists across eviction/reload.
+  - `kitCapabilities()` / `KIT_CAPABILITIES`: declared stable booleans for kit capabilities (no value probing).
+- **1.12.0** (additive, issue #16): measured default system prompt for batteries + tools in English.
+  - `batteriesSystemPrompt(tools)`: generates the measured prompt (English) from registered tools — no phantom tool mentions; omits tool/search sections when no tools; lists extra/renamed tools.
+  - `createBatteriesRuntime`/`createBatteriesAgent` apply the prompt by default; host replaces with `system: "..."` or disables with `system: null`.
+  - `createAgent({ system })` is now the session default (no longer silently discarded); `createSession({ system })` and imported state win.
+  - All kit tools described in English (including `fetch_page` description/params and SearXNG error).
 - **1.6.1**: two fixes, no declared-API change. `createOllamaProvider` used to flatten `options` to the request root, but `/api/chat` reads model parameters (`num_ctx`, `num_predict`, `repeat_penalty`, ...) **nested** in `body.options`: Ollama ignored them silently and served its default context (17 012 → ~2 050 tokens observed in production), also defeating 1.6.0 auto-healing. Now they go nested; `keep_alive`, `format` and `think` stay at the root; an already-nested `options` object is merged and documented flat keys win. `provider.options` (read by the core for the context budget) is unchanged. `limits.retainAttachmentBytes: true` was a dead knob (the state always dropped the bytes): it is now honored (`bytesBase64` persisted together with `mimeType`/`sha256`); the default `false` still keeps attachment bytes out of the state.
 - **1.5.0**: aligned, self-adjusting timeouts. `providerTimeoutMs` follows (and is clamped by) the turn `timeoutMs`, defaults are both 120 000 ms, and `limits: "auto"` derives them from the model profile (`agentKit.suggestLimits`, `agentKit.suggestLimitsForOllamaModel`, `agentKit.detectHostHints`). **Sandbox exposes the two helpers of `compose/batteries-runtime.js` that the namespace does not include**: `autoLimitsFromProvider(provider)` (synchronous: reads `modelInfo()`/`capabilities()` from memory; without prior detection it returns the safe-default profile, 360 s) and `createBatteriesRuntimeAsync(options)` (the complete auto: it refreshes the real Ollama capabilities first — model size and context window, best-effort, never throws — and then resolves the limits). It exists because `createBatteriesRuntime({ limits: "auto" })` resolves in its constructor and therefore cannot see the detection the core performs lazily on the first turn of a session.
 - Video helpers are honest adapters, not native video analysis: strategy is `frames` (or `frames+stt` with an injected `transcriber`), sampling is uniform and bounded (`maxFrames` 6, `maxDurationSec` 60, `width` 512).
@@ -113,8 +125,8 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 ## Verification Metadata
 
 - Last verified date: 2026-12-16
-- Verified package version in this repository: `@rdsslab/agentkit` 1.10.0 (`236532f`)
-- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `src/index.js`, `src/core/session.js`, `src/runtime/runtime.js`, `src/core/limits.js`, `src/contracts/envelope.js`, `src/contracts/errors.js`, `src/core/tools.js`, `tools/web-search/index.js`, `tools/web-fetch/index.js`, `compose/batteries-runtime.js`, `tools/batteries.js`, `tools/mcp/index.js`, `tools/media/frames/README.md`)
+- Verified package version in this repository: `@rdsslab/agentkit` 1.12.0 (`6e7a61d`)
+- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `src/index.js`, `src/core/session.js`, `src/runtime/runtime.js`, `src/core/limits.js`, `src/contracts/envelope.js`, `src/contracts/errors.js`, `src/core/tools.js`, `src/core/capabilities.js`, `tools/web-search/index.js`, `tools/web-fetch/index.js`, `compose/batteries-runtime.js`, `tools/batteries.js`, `tools/mcp/index.js`, `tools/media/frames/README.md`)
 - Verified by: libOpenFusionAPI maintenance workflow
 
 ## Change Response Playbook

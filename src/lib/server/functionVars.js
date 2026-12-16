@@ -8,6 +8,7 @@ import * as agentKit from "@rdsslab/agentkit";
 import {
   createBatteriesAgent,
   createBatteriesTools,
+  batteriesSystemPrompt,
 } from "@rdsslab/agentkit/tools/batteries.js";
 // AgentKit >= 1.3.0 movió createBatteriesRuntime fuera de tools/ (en
 // compose/): la prueba de arquitectura del paquete exige que las tools solo
@@ -1865,7 +1866,7 @@ $_RETURN_DATA_ = {
       web: "https://github.com/rdsslab/libAgentKit",
       notes: [
         "Provides the @rdsslab/agentkit public API as a namespace import (`import * as agentKit from \"@rdsslab/agentkit\"`).",
-        "Helpers that live outside the package core are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `createVideoFrameExtractor` and `prepareVideoAttachments` (`tools/...`), `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0) and `createMcpTools` (`tools/mcp/index.js` since AgentKit 1.4.0).",
+        "Helpers that live outside the package core are NOT part of this namespace; the sandbox exposes the ready-to-use ones as separate variables: `createBatteriesAgent`, `createBatteriesTools`, `batteriesSystemPrompt`, `createVideoFrameExtractor` and `prepareVideoAttachments` (`tools/...`), `createBatteriesRuntime` (`compose/batteries-runtime.js` since AgentKit 1.3.0) and `createMcpTools` (`tools/mcp/index.js` since AgentKit 1.4.0).",
         "Since AgentKit 1.5.0 the core also exports the timeout calibration helpers `suggestLimits`, `suggestLimitsForOllamaModel` and `detectHostHints`: use them to size `limits` (turn and provider deadlines stay aligned) instead of inventing numbers.",
         "Since AgentKit 1.6.0 the Ollama provider diagnoses context overflow instead of hiding it in `PROVIDER_PROTOCOL`: a context 400 becomes `PROVIDER_CONTEXT_OVERFLOW` (recoverable) with `details: { httpStatus, requestedTokens, servedTokens }`, and every HTTP provider error carries `details.httpStatus`. `provider.loadedContext()` reports what the loaded instance really serves (`/api/ps`, best-effort, never throws) and `provider.ensureContext(numCtx)` unloads with `keep_alive: 0` so the next call reloads with the requested `num_ctx`. `createOllamaProvider({ contextMismatch: \"reload\" })` (default `\"error\"`) additionally unloads and retries once on that 400; a second failure reports `details.reloaded: true`. Auto-healing is a host decision, not a default.",
         "Since AgentKit 1.6.1 `createOllamaProvider` sends model parameters (`num_ctx`, `num_predict`, `repeat_penalty`, ...) nested in `body.options`, which is where `/api/chat` reads them: before, they were flattened to the root and Ollama silently ignored them (the model ran at its default context). `keep_alive`, `format` and `think` stay at the root; an already-nested `options` object is still accepted (merged, documented flat keys win). Also since 1.6.1 `limits.retainAttachmentBytes: true` is honored by the persisted state (attachments keep `bytesBase64`); the default `false` keeps attachment bytes out of the state.",
@@ -1874,6 +1875,8 @@ $_RETURN_DATA_ = {
         "Since AgentKit 1.7.4 (additive, no sandbox-surface change): `send()` accepts `hostPrefix` (ephemeral scaffold prepended to the model turn, not persisted in history/summaries) and `confirm(envelope)` (reject before commit → `RESPONSE_REJECTED`, no history/summary poisoning); both forwarded by `runtime.send()`.",
         "Since AgentKit 1.8.0 (additive envelope v2): namespace exports `STATUS_REASON` (`timeout|tool_limit|empty|cancelled|provider_error|context_overflow|rejected`); envelope adds `statusReason`/`statusDetail`, `rejected`/`rejectReason` (`confirm_false|confirm_threw`), `sources` (stable source index with `url`/`title`/`snippet` and `sourceIds` on json blocks). New limits: `attachmentOverflow: \"reject\"` → `ATTACHMENTS_OVERFLOW` before provider, `garbledText: \"warn\"` → `RESPONSE_GARBLED`. Default `finalAnswerWithoutTools` → `true`. `session.limits`/`runtime.limits()` for preflight. `EMPTY_RESPONSE` exposes `statusReason: \"empty\"` + `statusDetail`.",
         "Since AgentKit 1.10.0 (additive, issues #11-#14): `send()` adds `timeoutMs` (per-turn override), `searchIntent` (`off|force|ask` + `searchIntentTool`), `tools[]` (per-turn subset via `registry.subset()`); envelope adds `language` (`es|en|other`), `sources[].text` (bounded extracted text), `fetch_page` returns `title`/`description`; limit `toolSimulationRetries` (default 1) for `TOOL_SIMULATED_IN_TEXT` retries; namespace exports `ENVELOPE_LANGUAGES`. Fixes 1.8.1-1.8.6 for tool simulation, empty turns, cancel/error cleanup, `REQUIRE_TOOL_UNMET` markers, garbled text multilingual, non-imitative no-response marker.",
+        "Since AgentKit 1.11.0 (additive, issue #15): `limits.emptyRetries` (default 0) retries with a neutral nudge when a turn yields no deliverable text (`RESPONSE_RETRIED` warning); `limits.autoTimeoutByAttachments` (default false) reduces turn budget to 150s when attachments >200kB are sent (`TIMEOUT_REDUCED`); `limits.continuations` (default 0) continues truncated code blocks; `runtime.switchModel(scopeId, { model, keepHistory, provider })` switches provider/model per scope (keepHistory default true, D-05; persists across eviction/reload); `createRuntime({ createProvider })` enables model switching. Core exports `kitCapabilities()` / `KIT_CAPABILITIES` for declared capabilities (booleans, not value probes).",
+        "Since AgentKit 1.12.0 (additive, issue #16): `batteriesSystemPrompt(tools)` generates the measured default system prompt (English, no phantom tools) from registered tools; `createBatteriesRuntime`/`createBatteriesAgent` apply it by default (replace with `system: ...`, disable with `system: null`). `createAgent({ system })` is now the session default (no longer silently discarded). All kit tools described in English; `fetch_page` description/params in English.",
       ],
       agentGuidance: [
         "Inspect `Object.keys(agentKit)` to confirm the available exports for the installed version before relying on a specific API.",
@@ -2396,6 +2399,48 @@ const agent = agentKit.createAgent({
 });
 
 $_RETURN_DATA_ = tools.map((tool) => tool.name);
+      `
+    },
+
+    batteriesSystemPrompt: {
+      fn: request && reply ? batteriesSystemPrompt : undefined,
+      description: "Generates the measured system prompt for small models from the registered batteries tools (English, no phantom tools).",
+      web: "https://github.com/rdsslab/libAgentKit",
+      notes: [
+        "Source: `@rdsslab/agentkit/tools/batteries.js` (outside the package core, so it is not in `Object.keys(agentKit)`). Also re-exported by `compose/batteries-runtime.js`.",
+        "Since AgentKit 1.12.0: `createBatteriesRuntime` and `createBatteriesAgent` use this prompt by default (generated from the actual registered tools). Pass `system: \"...\"` to replace it or `system: null` to disable it.",
+        "The prompt is generated from the tools you pass: only registered tools are mentioned (no phantom tool instructions), unknown/extra tools are listed by name, and sections for tools/search are omitted when there are no tools.",
+        "The prompt is in English (measured to work better for small models) but instructs the model to reply in the user's language.",
+        "The system prompt is NOT part of the runtime policy fingerprint by default (`includeSystem: false`), so changing it does not reset conversations. Imported session state keeps its original prompt.",
+      ],
+      agentGuidance: [
+        "Use this when you build an agent/runtime manually with `createBatteriesTools()` and want the same measured default prompt.",
+        "Do not hardcode a tool list that doesn't match the registered tools; generate the prompt from the same tools array you pass to the agent.",
+      ],
+      params: [
+        {
+          name: "tools",
+          description: "Array of AgentKit tool definitions (the same array you pass to `createAgent`/`createRuntime`). Defaults to `[]` (no-tool prompt).",
+          required: false,
+          type: "array",
+          default: "[]",
+        },
+      ],
+      return: {
+        type: "string",
+        description: "System prompt string tailored to the provided tools.",
+      },
+      example: `
+const tools = createBatteriesTools();
+const system = batteriesSystemPrompt(tools);
+
+const agent = agentKit.createAgent({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  tools,
+  system, // same prompt batteries use by default
+});
+
+$_RETURN_DATA_ = { system, tools: tools.map((t) => t.name) };
       `
     },
 
