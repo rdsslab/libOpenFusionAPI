@@ -20,7 +20,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 ## Current Contract Snapshot (High Impact)
 
-- **Verified version in this repository:** `1.8.0` (`eb9eb32`).
+- **Verified version in this repository:** `1.10.0` (`236532f`).
 - `agentKit` is the namespace import of the package core (`import * as agentKit from "@rdsslab/agentkit"`). Only core exports appear there: `createAgent`, `AgentSession`, providers, contracts and runtime utilities.
 - **Off-core helpers are separate sandbox variables**, because they live under `tools/` and are not re-exported by the package index:
 
@@ -55,6 +55,21 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
   - **Changed defaults**: `limits.finalAnswerWithoutTools` → `true` (K9): on round exhaustion, a final tools-free call writes the answer with what was gathered; `false` restores D-08. `EMPTY_RESPONSE` exposes `statusReason: "empty"` + `statusDetail` (K8), no invented text or status change behind the host's back.
   - **New error/warning codes**: `ATTACHMENTS_OVERFLOW` (input, non-recoverable), `RESPONSE_GARBLED` (warning).
   - **New helpers**: `session.limits` getter, `runtime.limits()` method (effective limits for preflight).
+- **1.8.1 – 1.8.6** (fixes, no sandbox-surface change): issue fixes for tool simulation detection, empty turn handling, cancel/error/rejection cleanup, `REQUIRE_TOOL_UNMET` markers, garbled text multilingual detection, and non-imitative no-response marker in context. Additive; no new sandbox variables.
+- **1.9.0** (chore): version bump for 1.8.6 fix.
+- **1.10.0** (additive, issues #11-#14): per-turn controls and envelope signals.
+  - **New `send()` options**:
+    - `timeoutMs` (integer): per-turn budget override, clamped by session limits.
+    - `searchIntent: "off"|"force"|"ask"` + `searchIntentTool` (default `"web_search"`): opt-in heuristic to detect search intent and force/suggest the search tool. Does not override explicit `requireTool`.
+    - `tools: string[]`: per-turn tool subset (validated against registry, preserves permissions via `registry.subset()`).
+  - **New envelope fields**:
+    - `envelope.language`: best-effort detection (`"es"`, `"en"`, `"other"`, or `null`); namespace exports `ENVELOPE_LANGUAGES`.
+    - `envelope.sources[].text`: bounded extracted text from tools like `fetch_page` (max 4000 chars).
+    - `fetch_page` tool now returns `title` and `description` (HTML/OG metadata).
+  - **New limit**: `limits.toolSimulationRetries` (default 1, 0-5): retries when model writes tool calls as text (`TOOL_SIMULATED_IN_TEXT` warning includes `attempts` and `tools`).
+  - **New warning detail**: `TOOL_SIMULATED_IN_TEXT` includes `attempts`, `tools`, `retried`, `stillSimulated`, `committed`.
+  - **New error codes**: none (uses existing `INPUT_INVALID` for validation).
+  - **Namespace exports**: `ENVELOPE_LANGUAGES` added.
 - **1.6.1**: two fixes, no declared-API change. `createOllamaProvider` used to flatten `options` to the request root, but `/api/chat` reads model parameters (`num_ctx`, `num_predict`, `repeat_penalty`, ...) **nested** in `body.options`: Ollama ignored them silently and served its default context (17 012 → ~2 050 tokens observed in production), also defeating 1.6.0 auto-healing. Now they go nested; `keep_alive`, `format` and `think` stay at the root; an already-nested `options` object is merged and documented flat keys win. `provider.options` (read by the core for the context budget) is unchanged. `limits.retainAttachmentBytes: true` was a dead knob (the state always dropped the bytes): it is now honored (`bytesBase64` persisted together with `mimeType`/`sha256`); the default `false` still keeps attachment bytes out of the state.
 - **1.5.0**: aligned, self-adjusting timeouts. `providerTimeoutMs` follows (and is clamped by) the turn `timeoutMs`, defaults are both 120 000 ms, and `limits: "auto"` derives them from the model profile (`agentKit.suggestLimits`, `agentKit.suggestLimitsForOllamaModel`, `agentKit.detectHostHints`). **Sandbox exposes the two helpers of `compose/batteries-runtime.js` that the namespace does not include**: `autoLimitsFromProvider(provider)` (synchronous: reads `modelInfo()`/`capabilities()` from memory; without prior detection it returns the safe-default profile, 360 s) and `createBatteriesRuntimeAsync(options)` (the complete auto: it refreshes the real Ollama capabilities first — model size and context window, best-effort, never throws — and then resolves the limits). It exists because `createBatteriesRuntime({ limits: "auto" })` resolves in its constructor and therefore cannot see the detection the core performs lazily on the first turn of a session.
 - Video helpers are honest adapters, not native video analysis: strategy is `frames` (or `frames+stt` with an injected `transcriber`), sampling is uniform and bounded (`maxFrames` 6, `maxDurationSec` 60, `width` 512).
@@ -97,9 +112,9 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 ## Verification Metadata
 
-- Last verified date: 2026-12-15
-- Verified package version in this repository: `@rdsslab/agentkit` 1.8.0 (`eb9eb32`)
-- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `src/index.js`, `src/core/session.js`, `src/runtime/runtime.js`, `src/core/limits.js`, `src/contracts/envelope.js`, `src/contracts/errors.js`, `tools/web-search/index.js`, `compose/batteries-runtime.js`, `tools/batteries.js`, `tools/mcp/index.js`, `tools/media/frames/README.md`)
+- Last verified date: 2026-12-16
+- Verified package version in this repository: `@rdsslab/agentkit` 1.10.0 (`236532f`)
+- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `src/index.js`, `src/core/session.js`, `src/runtime/runtime.js`, `src/core/limits.js`, `src/contracts/envelope.js`, `src/contracts/errors.js`, `src/core/tools.js`, `tools/web-search/index.js`, `tools/web-fetch/index.js`, `compose/batteries-runtime.js`, `tools/batteries.js`, `tools/mcp/index.js`, `tools/media/frames/README.md`)
 - Verified by: libOpenFusionAPI maintenance workflow
 
 ## Change Response Playbook

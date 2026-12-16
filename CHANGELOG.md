@@ -34,6 +34,18 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.5.1] - 2026-12-16
+
+### Changed
+
+- **JS Handler – `@rdsslab/agentkit` 1.8.0 → 1.10.0 (`236532f`)**: actualización aditiva (incluye fixes 1.8.1-1.8.6 y features 1.9.0/1.10.0); la superficie del sandbox no cambia (`Object.keys(agentKit)` intacto, mismas variables/fábricas expuestas). **Nuevas opciones en `send()`**: `timeoutMs` (override por turno), `searchIntent: "off|force|ask"` + `searchIntentTool` (detección heurística de intención de búsqueda, no pisa `requireTool`), `tools: string[]` (subset por turno via `registry.subset()`). **Nuevos campos del envelope**: `language` (`es|en|other|null`, best-effort), `sources[].text` (texto extraído acotado 4k), `fetch_page` devuelve `title`/`description` (HTML/OG/meta). **Nuevo límite**: `toolSimulationRetries` (default 1, 0-5) para reintentos de `TOOL_SIMULATED_IN_TEXT` (warning incluye `attempts`/`tools`/`retried`/`stillSimulated`/`committed`). **Exportado** `ENVELOPE_LANGUAGES` en el namespace. **Fixes 1.8.1-1.8.6**: tool simulation detection, empty turn cleanup, cancel/error/rejection hanging markers, `REQUIRE_TOOL_UNMET` statusReason, garbled text multilingual, non-imitative no-response marker.
+
+### Docs
+
+- `AGENTS.md`, `src/docs/dependencies/agentkit.md`, `src/docs/handlers/JS/AI_SKILL.md`, `src/docs/handlers/JS/README.md` actualizados a 1.10.0 (`236532f`) y documentan nuevos controles por turno, señales de envelope y límites.
+
+---
+
 ## [16.4.3] - 2026-12-13
 
 ### Changed

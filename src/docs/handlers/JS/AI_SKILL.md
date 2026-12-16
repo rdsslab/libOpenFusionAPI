@@ -295,6 +295,58 @@ if (attachments.length > maxAttachmentsPerMessage) {
 }
 ```
 
+### Per-turn controls & envelope signals (AgentKit >= 1.10.0)
+
+New `send()` options for fine-grained turn control (all additive/opt-in):
+
+- **`timeoutMs`** (integer): override the turn budget for this specific call. Clamped by session limits (`timeoutMs`, `providerTimeoutMs`). Useful for hosts with varying latency budgets per request.
+
+- **`searchIntent: "off" | "force" | "ask"`** + **`searchIntentTool`** (default `"web_search"`): heuristic detector for "user wants current/external info". When `"force"`, if intent is detected and the tool exists, it becomes the `requireTool` for 2 rounds (unless `requireTool` is already set). When `"ask"`, injects a soft system nudge instead of forcing. Does not override explicit `requireTool`.
+
+- **`tools: string[]`**: restrict the tool menu for this turn only. Validated against the registry; preserves permission rules via `registry.subset()`. Useful for "only use fetch_page when a URL is present" patterns.
+
+```javascript
+// Force search when user asks for current info
+const result = await runtime.send({
+  scopeId: "chat-1",
+  text: "Busca en internet quién ganó el partido de ayer",
+  searchIntent: "force",
+});
+
+// Restrict tools for this turn
+const result = await runtime.send({
+  scopeId: "chat-1",
+  text: "Lee esta página y resume",
+  tools: ["fetch_page"], // only fetch_page available this turn
+});
+
+// Override turn timeout
+const result = await runtime.send({
+  scopeId: "chat-1",
+  text: "Quick answer",
+  timeoutMs: 15000, // 15s instead of session default
+});
+```
+
+**New envelope fields:**
+
+- **`envelope.language`**: best-effort detection (`"es"`, `"en"`, `"other"`, or `null`). Namespace exports `agentKit.ENVELOPE_LANGUAGES`.
+
+- **`envelope.sources[].text`**: bounded extracted text from tools (e.g., `fetch_page` returns up to 4000 chars). Falls back to `description`/`finalUrl`.
+
+- **`fetch_page` tool** now returns `title` and `description` (HTML `<title>`, Open Graph, meta description).
+
+**New limit:**
+
+- **`limits.toolSimulationRetries`** (default `1`, range `0-5`): when the model writes a tool call as text instead of calling it (`TOOL_SIMULATED_IN_TEXT`), retry up to this many times with a system nudge. The warning includes `attempts`, `tools`, `retried`, `stillSimulated`, `committed`.
+
+```javascript
+const agent = createBatteriesAgent({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:4b" }),
+  limits: { toolSimulationRetries: 2 }, // retry twice before giving up
+});
+```
+
 ### Ollama context overflow (AgentKit >= 1.6.0)
 
 An Ollama context-400 (`request (N tokens) exceeds the available context size (M tokens)`) is a
