@@ -18,6 +18,24 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.10.0] - 2026-12-18
+
+### Changed
+
+- **JS Handler – `@rdsslab/agentkit` 1.19.0 (`8c4c90b`) → 1.23.1 (`0140498`)**: actualización de dependencia aditiva. La superficie del sandbox **no cambia** (`Object.keys(agentKit)` intacto, mismas variables/fábricas expuestas, ningún import estático nuevo), así que no hay cambios rupturistas para endpoints existentes. Lo nuevo se usa mediante opciones ya documentadas en `session.send()`/`runtime.send()`, `limits` y métodos de runtime/sesión.
+- **1.20.0 (issues #24-#26)**: la pasada de clasificación del router envía `think:false` a Ollama y avisa `INTENT_CLASSIFY_EMPTY` si vuelve vacía; `send({ requireTools: [...] })` fuerza **varias tools en secuencia** (`REQUIRE_TOOL_UNMET.details { tools, unmet }`, `statusDetail.forcedBy`, keywords de `intents` recogen todas las intenciones); `limits.maxToolExecutionsPerTurn` (default `null`) acota las ejecuciones **acumuladas entre reintentos**, con warning `TOOL_BUDGET_EXHAUSTED`, `statusReason: "tool_budget"` y `envelope.toolExecutions` acumulado entre intentos.
+- **1.21.0 / 1.22.0 (issues #27-#29)**: `send({ attachmentIsolation: true|"strict" })` (default off) impide que el modelo describa adjuntos de otros turnos; `"strict"` además retira del contexto la respuesta que los describió. `limits.repeatInAnswer: "off"|"warn"|"reject"` detecta bucles **dentro de la respuesta final** (`REPEAT_IN_ANSWER`, `rejectReason: "repeat_in_answer"`).
+- **1.23.0 (issue #30)**: hilos nativos. `send({ threadId })` mantiene una base compartida + overlay por hilo (los crudos de otros hilos nunca entran en la ventana); `session.threadClose(threadId)` / `runtime.threadClose(scopeId, threadId)` pliegan el hilo, liberan sus crudos y emiten `thread.closed`. `exportState`/`importState` conservan los hilos; los estados planos antiguos siguen siendo válidos.
+- **1.23.1 (ronda de auditoría)**: ids de `envelope.sources` secuenciales y únicos; resultados de lote con ids repetidos guardados por posición; ids `tool_call`/assistant balanceados; `web_search` ya no lanza `RangeError` con entidades HTML fuera de rango; la caché de `fetch_page` incluye el `prompt`; `markMessage` funciona dentro de hilos. **Cambios visibles para el host**: los strings que ve el modelo y `noResponse.reason` están en inglés, la validación de adjuntos corre antes de consumir cuota/cerrar preguntas y `parseSessionState` valida `summary`/`pendingQuestion` (`STATE_INVALID`).
+
+### Docs
+
+- `functionVars.js`: metadatos del namespace `agentKit` ampliados a 1.15.0-1.23.1 (se documentan 1.15-1.17, antes ausentes), guía de uso para hilos, forzado secuencial, budget y aislamiento de adjuntos, e indentación corregida en las notas.
+- `src/docs/dependencies/agentkit.md`: versión verificada 1.23.1 (`0140498`), contrato de 1.15-1.23.1, guía para hosts y tabla de compatibilidad ampliadas; `src/docs/handlers/JS/AI_SKILL.md` y `src/docs/handlers/JS/README.md` sincronizados; páginas de librería regeneradas con `npm run docs:js-api`; `AGENTS.md` actualizado.
+- `dev/test/agentkit_batteries_functionvars_test.js`: cubre que el sandbox acepta `limits.maxToolExecutionsPerTurn`/`repeatInAnswer`, valida `requireTools`/`attachmentIsolation`, expone `runtime.threadClose` y propaga `REQUIRE_TOOL_UNMET.details.tools`.
+
+---
+
 ## [16.5.0] - 2026-12-15
 
 ### Changed

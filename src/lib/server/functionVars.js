@@ -1877,12 +1877,40 @@ $_RETURN_DATA_ = {
         "Since AgentKit 1.10.0 (additive, issues #11-#14): `send()` adds `timeoutMs` (per-turn override), `searchIntent` (`off|force|ask` + `searchIntentTool`), `tools[]` (per-turn subset via `registry.subset()`); envelope adds `language` (`es|en|other`), `sources[].text` (bounded extracted text), `fetch_page` returns `title`/`description`; limit `toolSimulationRetries` (default 1) for `TOOL_SIMULATED_IN_TEXT` retries; namespace exports `ENVELOPE_LANGUAGES`. Fixes 1.8.1-1.8.6 for tool simulation, empty turns, cancel/error cleanup, `REQUIRE_TOOL_UNMET` markers, garbled text multilingual, non-imitative no-response marker.",
         "Since AgentKit 1.11.0 (additive, issue #15): `limits.emptyRetries` (default 0) retries with a neutral nudge when a turn yields no deliverable text (`RESPONSE_RETRIED` warning); `limits.autoTimeoutByAttachments` (default false) reduces turn budget to 150s when attachments >200kB are sent (`TIMEOUT_REDUCED`); `limits.continuations` (default 0) continues truncated code blocks; `runtime.switchModel(scopeId, { model, keepHistory, provider })` switches provider/model per scope (keepHistory default true, D-05; persists across eviction/reload); `createRuntime({ createProvider })` enables model switching. Core exports `kitCapabilities()` / `KIT_CAPABILITIES` for declared capabilities (booleans, not value probes).",
         "Since AgentKit 1.12.0 (additive, issue #16): `batteriesSystemPrompt(tools)` generates the measured default system prompt (English, no phantom tools) from registered tools; `createBatteriesRuntime`/`createBatteriesAgent` apply it by default (replace with `system: ...`, disable with `system: null`). `createAgent({ system })` is now the session default (no longer silently discarded). All kit tools described in English; `fetch_page` description/params in English.",
+        "Since AgentKit 1.14.0 (additive, issues #17/#18): `limits.attachmentImageMaxEdge` (default 0=off) + warnings `ATTACHMENT_IMAGE_DOWNSCALED` / `ATTACHMENT_IMAGE_UNRESIZED`; `PROVIDER_REPEAT_ABORT` → `statusReason repeat_abort`; histéresis de compactación; `RESPONSE_STUCK_REPEAT` + `SUMMARY_DERIVED` con `details { summaryChars, compactedEntries, activeEntries }`.",
+        "Since AgentKit 1.15.0 (additive, issues #20/#21): `limits.languageRetries` (default 0) reintenta con consigna neutra el desvío de idioma (`LANGUAGE_RETRIED`); `limits.stuckRetries` (default 0) reintenta `RESPONSE_STUCK_REPEAT` (`STUCK_RETRIED`, nunca resetea la sesión); `limits.garbledText: \"reject\"` descarta el galimatías con `rejectReason: \"garbled_text\"`; `send({ language: \"auto\" })` y `detectConservativeLanguage` para hosts que gestionan la sesión directamente.",
+        "Since AgentKit 1.16.0 (additive, issue #22): `runtime.switchModel(scopeId, { ..., limits })` y `session.setLimits(overrides)` re-ajustan el presupuesto del scope con merge validado (un `timeoutMs` arrastra `providerTimeoutMs`), sobreviven a eviction y no resetean la conversación; `kitCapabilities().switchModelLimitsRefit` permite retirar mitigaciones del host.",
+        "Since AgentKit 1.17.0 (additive, issue #23): `limits.actionClaims: \"warn\"` + warning `ACTION_CLAIM_UNBACKED` detecta acciones de tool afirmadas sin ejecución real; `limits.claimRetries` (default 0, exige `actionClaims`) reintenta con consigna neutra; `send({ intents: [\"file\",\"search\",\"calc\"] })` fuerza tools por intención genérica; `batteriesSystemPrompt(tools, { fewShot, toolsLast })` con ambos default-off.",
+        "Since AgentKit 1.18.0 (additive, issue #23): router de intenciones en dos etapas: `intentProvider` (config o instancia), `intentRouting: auto|on|off` (default auto, se evalúa por turno); `switchModel` a modelo grande desactiva la pasada sin estado extra; paso 1 con artefactos medidos + prompt v2 (énfasis NONE); clasificación basada en `parameterSizeB` (grande bien menú, tiny/small/desconocido →rutear).",
+        "Since AgentKit 1.19.0 (additive, issue #23): capa de decisión parametrizada `intentBackend decision|chat|off`; el routing activa en TODOS los turnos sin flags (default true al inyectar); sin él, comportamiento histórico. Evaluación por turno con switchModel a modelo grande que desactiva la pasada sin estado extra.",
+        "Since AgentKit 1.20.0 (additive, issues #24-#26): la pasada de clasificación usa `think:false` en Ollama y avisa `INTENT_CLASSIFY_EMPTY` si vuelve vacía; `send({ requireTools: [...] })` fuerza varias tools EN SECUENCIA (`REQUIRE_TOOL_UNMET.details { tools, unmet }`, `statusDetail.forcedBy`); `limits.maxToolExecutionsPerTurn` (default null) acota ejecuciones acumuladas entre reintentos, con warning `TOOL_BUDGET_EXHAUSTED` y `statusReason: \"tool_budget\"`; `envelope.toolExecutions` acumula entre intentos.",
+        "Since AgentKit 1.21.0 (additive, issue #27): `send({ attachmentIsolation: true })` (default off) inyecta una nota para que el modelo use SOLO los adjuntos del turno actual; no se activa si el gate descartó los adjuntos.",
+        "Since AgentKit 1.22.0 (additive, issues #28/#29): `attachmentIsolation: \"strict\"` retira del contexto la descripción de adjuntos de turnos anteriores (nota reforzada); `limits.repeatInAnswer: \"off|warn|reject\"` detecta bucles dentro de la respuesta final (`REPEAT_IN_ANSWER`, `rejectReason: \"repeat_in_answer\"`).",
+        "Since AgentKit 1.23.0 (additive, issue #30): `send({ threadId })` da contexto POR HILO sobre una base compartida (overlay por hilo; los crudos de otros hilos nunca entran); `session.threadClose(threadId)` / `runtime.threadClose(scopeId, threadId)` pliegan el hilo en la base y emiten `thread.closed`; `exportState`/`importState` conservan los hilos.",
+        "AgentKit 1.23.1 (sin cambios en la superficie del sandbox): ids de `envelope.sources` secuenciales y únicos; lotes de tools con ids repetidos ya no se pisan; ids `tool_call` balanceados; `web_search` tolera entidades HTML fuera de rango; la caché de `fetch_page` incluye el `prompt`; `markMessage` funciona dentro de hilos. Visibles para el host: los strings que ve el modelo y `noResponse.reason` están en inglés, la validación de adjuntos corre antes de consumir cuota/cerrar preguntas y `parseSessionState` valida `summary`/`pendingQuestion` (`STATE_INVALID`).",
       ],
       agentGuidance: [
         "Inspect `Object.keys(agentKit)` to confirm the available exports for the installed version before relying on a specific API.",
+        "For bots with reply chains or topics pass `threadId` to `send()` and close it with `runtime.threadClose(scopeId, threadId)`; use `requireTools: [...]` for double-intent turns and `limits.maxToolExecutionsPerTurn` to stop recovery retries from multiplying tool calls.",
+        "With small vision models use `send({ attachmentIsolation: \"strict\" })` and `limits.repeatInAnswer: \"warn\"`; read warnings as data instead of parsing model prose (model-facing strings are English since 1.23.1).",
       ],
       example: `
-$_RETURN_DATA_ = Object.keys(agentKit);
+const runtime = createBatteriesRuntime({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:0.8b" }),
+  limits: { maxToolExecutionsPerTurn: 8, repeatInAnswer: "warn" },
+});
+const result = await runtime.send({
+  scopeId: "user-42",
+  threadId: "topic-7",
+  text: "Busca ese producto y genera un archivo de texto",
+  requireTools: ["web_search", "create_file"],
+  attachmentIsolation: "strict",
+});
+$_RETURN_DATA_ = {
+  envelope: result.envelope,
+  thread: await runtime.threadClose("user-42", "topic-7"),
+};
+await runtime.close();
       `
     },
 

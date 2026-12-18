@@ -347,6 +347,38 @@ const agent = createBatteriesAgent({
 });
 ```
 
+### Threads, tool budgets and loops (AgentKit >= 1.20.0)
+
+All options below are additive/opt-in; no new sandbox variable or `agentKit` export was added between 1.19.0 and 1.23.1. Use them through `createBatteriesRuntime`/`createBatteriesRuntimeAsync`, `createBatteriesAgent` or `agentKit.createRuntime`/`createAgent`:
+
+- **`send({ requireTools: [...] })` (1.20.0)**: force several registered tools **sequentially** (one filtered menu/nudge per tool, `requireToolRounds` defaults to `N+1`). On failure read `REQUIRE_TOOL_UNMET.details.unmet` and `envelope.statusDetail.forcedBy` (`requireTool|searchIntent|keywordIntents|intentClassifier`); invalid names fail with `INPUT_INVALID` before spending the turn. Keyword `intents: ["search","file"]` now collects **all** detected intents.
+- **`limits.maxToolExecutionsPerTurn` (1.20.0, default `null`)**: cap tool executions **accumulated across all recovery retries** of a turn. When it runs out you get warning `TOOL_BUDGET_EXHAUSTED { executions, cap }`, `envelope.statusReason: "tool_budget"` if no text was produced, counters in `statusDetail`, and `envelope.toolExecutions` accumulated across attempts. The classifier sends `think:false` on Ollama and warns `INTENT_CLASSIFY_EMPTY { backend }` if it returns no content.
+- **`send({ attachmentIsolation: true | "strict" })` (1.21.0/1.22.0, default `false`)**: with accepted attachments, inject a system note saying the only images/documents visible are those attached to THIS turn. `"strict"` also removes from the window the earlier assistant answer that described an attached image (a bounded marker; persisted history is untouched). Anything other than a boolean or `"strict"` → `INPUT_INVALID`. The note is not injected if the attachment gate dropped the image.
+- **`limits.repeatInAnswer: "off" | "warn" | "reject"` (1.22.0, default `"off"`)**: detect generative loops **inside the final answer** (≥3 substantive normalized blocks sharing a prefix). `"warn"` adds `REPEAT_IN_ANSWER { blocks, example }`; `"reject"` also rejects with `rejectReason: "repeat_in_answer"`. `stuckRetries` (1.15.0) and `RESPONSE_STUCK_REPEAT` cover repetition against history instead.
+- **`send({ threadId })` (1.23.0)**: opaque host-mapped thread over a shared base. The turn commits to that thread's overlay; raw entries of other threads never enter the window. Close it with `runtime.threadClose(scopeId, threadId)` (or `session.threadClose(threadId)`) → `{ threadId, folded, droppedEntries, summaryChars }` plus a `thread.closed` event. Old states without `threads` still import as flat sessions. After the deterministic fold, later `markMessage()` redaction can go stale.
+- **1.23.1 fixes with host-visible effects**: `envelope.sources[].id` (`s1..sN`) are unique again; parallel tool calls with the same fallback id no longer overwrite each other; `tool_call` ids are balanced; `web_search` survives out-of-range HTML entities; `fetch_page` cache keys include `prompt`; `markMessage` works inside threads. Attachment validation now happens **before** quota/pending-question side effects, and capability detection refreshes before that gate (so a >3B model can skip the classification pass on its first turn). `parseSessionState` rejects malformed `summary`/`pendingQuestion` with `STATE_INVALID`. **Model-facing strings and `noResponse.reason` are English** (`quota|error|cancelled|rejected|simulated|empty|unknown`): branch on codes/warnings, not prose.
+
+```javascript
+const runtime = createBatteriesRuntime({
+  provider: agentKit.createOllamaProvider({ model: "qwen3.5:0.8b" }),
+  limits: { maxToolExecutionsPerTurn: 8, repeatInAnswer: "warn" },
+});
+const result = await runtime.send({
+  scopeId: "user-42",         // one scope per conversation
+  threadId: "topic-7",        // host-mapped reply chain / Telegram topic
+  text: "Busca ese producto y genera un archivo de texto",
+  requireTools: ["web_search", "create_file"],
+  attachmentIsolation: "strict",
+});
+const unmet = (result.envelope.warnings || []).filter((w) => w.code === "REQUIRE_TOOL_UNMET");
+$_RETURN_DATA_ = {
+  envelope: result.envelope,
+  unmetTools: unmet.flatMap((w) => w.details?.unmet || []),
+  closedThread: await runtime.threadClose("user-42", "topic-7"),
+};
+await runtime.close();
+```
+
 ### Ollama context overflow (AgentKit >= 1.6.0)
 
 An Ollama context-400 (`request (N tokens) exceeds the available context size (M tokens)`) is a

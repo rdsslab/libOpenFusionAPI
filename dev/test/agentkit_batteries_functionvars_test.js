@@ -116,6 +116,45 @@ async function main() {
   assert.equal(typeof autoRuntime.send, "function", "createBatteriesRuntimeAsync returns a runtime even when detection fails");
   await autoRuntime.close();
 
+  // AgentKit 1.20-1.23.1: opciones nuevas (budget, bucles, hilos, forzado
+  // secuencial y aislamiento de adjuntos) llegan al runtime del sandbox.
+  const modernRuntime = fns.createBatteriesRuntime.fn({
+    provider,
+    limits: { maxToolExecutionsPerTurn: 2, repeatInAnswer: "warn" },
+  });
+  const modernLimits = modernRuntime.limits();
+  assert.equal(modernLimits.maxToolExecutionsPerTurn, 2, "el budget acumulado de tools se conserva en limits()");
+  assert.equal(modernLimits.repeatInAnswer, "warn", "repeatInAnswer llega al runtime");
+
+  await assert.rejects(
+    () => modernRuntime.send({ scopeId: "m1", text: "hola", requireTools: ["missing_tool"] }),
+    (error) => error?.code === "INPUT_INVALID",
+    "requireTools con un nombre no registrado falla antes del turno",
+  );
+  await assert.rejects(
+    () => modernRuntime.send({ scopeId: "m1", text: "hola", attachmentIsolation: "lax" }),
+    (error) => error?.code === "INPUT_INVALID",
+    "attachmentIsolation solo acepta boolean o 'strict'",
+  );
+
+  assert.equal(typeof modernRuntime.threadClose, "function", "runtime.threadClose must be exposed");
+  const threaded = await modernRuntime.send({ scopeId: "m1", threadId: "topic-7", text: "hola hilo" });
+  assert.ok(threaded.envelope, "send({ threadId }) devuelve un envelope");
+  const closed = await modernRuntime.threadClose("m1", "topic-7");
+  assert.equal(closed.threadId, "topic-7", "threadClose devuelve el hilo plegado");
+  assert.ok(closed.droppedEntries >= 1, "threadClose libera las entradas del overlay");
+
+  const forcedMany = await modernRuntime.send({
+    scopeId: "m1",
+    text: "busca y calcula",
+    requireTools: ["web_search", "calculator"],
+    attachmentIsolation: "strict",
+  });
+  const unmet = (forcedMany.envelope.warnings || []).find((warning) => warning.code === "REQUIRE_TOOL_UNMET");
+  assert.ok(unmet, "el forzado secuencial avisa con REQUIRE_TOOL_UNMET si no se llaman las tools");
+  assert.deepEqual(unmet.details?.tools, ["web_search", "calculator"], "el warning nombra todas las tools exigidas");
+  await modernRuntime.close();
+
   // Video helper: injectable implementation so the test does not need FFmpeg.
   const extractor = fns.createVideoFrameExtractor.fn({
     maxFrames: 1,
@@ -143,6 +182,7 @@ async function main() {
       detectedProfile: "4B/32k -> 600s",
       asyncRuntimeWithFailedDetection: true,
       turnControl: { requireToolInputInvalid: true, requireToolUnmet: true, finalAnswerWithoutTools: true, fingerprintWithoutTools: true },
+      modernContract: { toolBudget: true, repeatInAnswer: true, threads: true, sequentialRequireTools: true, attachmentIsolation: true },
       defaultTools: tools.map((tool) => tool.name).sort(),
       videoStrategy: extractor.strategy,
       attachments: prepared.attachments.length,
