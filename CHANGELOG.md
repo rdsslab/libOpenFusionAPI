@@ -18,6 +18,25 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.11.0] - 2026-12-22
+
+### Changed
+
+- **JS Handler – `@rdsslab/agentkit` 1.23.1 (`0140498`) → 1.26.1 (`77431aa`)**: actualización de dependencia aditiva. La superficie del sandbox **no cambia** (no se añaden variables nuevas en `functionVars`; `agentKit` ya expone el core por namespace y los wrappers batteries/runtime pasan las opciones nuevas). Endpoints existentes no requieren cambios.
+- **1.24.0 (issue #31, formularios estructurados)**: `createAgent({ askUserForm: true })` habilita el menú v2 de `ask_user` (campos tipados/opciones con ids estables). `send({ answers, replyToMessageId })` reanuda el formulario; respuestas inválidas se re-emiten hasta `limits.formRetries` (default 2) con `FORM_FIELD_INVALID` sin contaminar historial (`FORM_RAW_ANSWER` para texto crudo).
+- **1.25.0 (D-17, multi-agente)**: `agentKit.createOrchestrator({ provider, workers })` y `agentKit.createDelegateTool(...)` (exports del core, disponibles en el namespace) habilitan delegación maestro-trabajadores (`delegate_*`, eventos `delegate.started`/`delegate.finished`, `AbortSignal` propagado). Los workers del orquestador son stateless y profundidad 1 (sin delegación ni `ask_user`).
+- **1.26.0 (issues #33-#35)**: `createAgent({ currentDate: true|false|string })` inyecta la fecha UTC actual por defecto (opt-out `false`); `limits.bareUrlAnswer: "off"|"warn"|"reject"` señala respuestas que son solo una URL cuando hay fuentes (`BARE_URL_ANSWER`); `limits.contextOverflowRetries` (default 0) compacta y reintenta ante `PROVIDER_CONTEXT_OVERFLOW`.
+- **1.26.1 (fix #36)**: `send({ tools })` ya no excluye en silencio `ask_user` del menú del turno cuando `clarification` está habilitada; opt-out real con `clarification: false`.
+
+### Docs
+
+- `functionVars.js`: notas/`agentGuidance` del namespace `agentKit` actualizadas a 1.24.0-1.26.1 (formularios, orquestación, `currentDate`, `bareUrlAnswer`, `contextOverflowRetries`, fix de subset `ask_user`).
+- `src/docs/dependencies/agentkit.md`: versión verificada 1.26.1 (`77431aa`), contrato 1.24.0-1.26.1, guía y tabla de compatibilidad ampliadas.
+- `src/docs/handlers/JS/AI_SKILL.md` y `src/docs/handlers/JS/README.md` sincronizados con formularios/orquestación/seguridad 1.24.0-1.26.1.
+- `AGENTS.md` actualizado a 16.11.0 / AgentKit 1.26.1.
+
+---
+
 ## [16.10.0] - 2026-12-18
 
 ### Changed

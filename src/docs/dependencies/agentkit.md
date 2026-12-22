@@ -20,7 +20,7 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 
 ## Current Contract Snapshot (High Impact)
 
-- **Verified version in this repository:** `1.23.1` (`0140498`).
+- **Verified version in this repository:** `1.26.1` (`77431aa`).
 - `agentKit` is the namespace import of the package core (`import * as agentKit from "@rdsslab/agentkit"`). Only core exports appear there: `createAgent`, `AgentSession`, providers, contracts and runtime utilities.
 - **Off-core helpers are separate sandbox variables**, because they live under `tools/` and are not re-exported by the package index:
 
@@ -121,6 +121,18 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
   - Visibles para el host: la validación/gate de adjuntos corre ANTES de la clasificación de intención, la cuota y el cierre de la pregunta pendiente (un input inválido ya no consume cuota; el orden de los warnings puede cambiar); la detección lazy de capacidades corre antes de ese gate, así el primer turno de un modelo >3B ya puede omitir la pasada de clasificación.
   - Los strings que ve el modelo están en inglés (política #16): nota de cita, marcador `noResponse`, y `noResponse.reason` (`quota|error|cancelled|rejected|simulated|empty|unknown`). Los hosts que hicieran match del español deben actualizarse.
   - `parseSessionState` valida `summary` y `pendingQuestion`: un `summary.text` no string ahora es `STATE_INVALID` en lugar de inyectar `undefined` en el prompt; un hilo con resumen malformado se descarta.
+- **1.24.0** (aditivo, issue #31): formularios estructurados al usuario.
+  - `createAgent({ askUserForm: true })` (opt-in, default `false`) habilita el menú v2 de `ask_user` (`questions`/campos tipados `single_select|multi_select|text|number|boolean` con ids estables `f1/o1`). Las tools propias pueden emitir v2 con `ctx.askUser({ questions: [...] })` sin la flag.
+  - `send({ answers, replyToMessageId })` reanuda el formulario; las respuestas se validan contra el snapshot pendiente. Inválidas → re-emisión acotada (`limits.formRetries`, default 2, 0 desactiva) con `FORM_FIELD_INVALID` y sin commit; agotado el tope, aceptación tolerante. Respuesta en texto crudo a un formulario → `FORM_RAW_ANSWER`.
+- **1.25.0** (aditivo, D-17): orquestación multi-agente en el core (exportada en el namespace, sin nueva variable de sandbox).
+  - `createOrchestrator({ provider, workers, system?, limits?, tools?, onEvent?, clarification?, askUserForm? })` devuelve un agente normal con una tool `delegate_<worker>` por especialista.
+  - `createDelegateTool({ session|agent, ... })` es la herramienta de delegación de bajo nivel (reusable). Resultado JSON estructurado; un worker caído no rompe el turno del maestro. Eventos `delegate.started`/`delegate.finished` (solo metadatos). El turno hijo hereda el `AbortSignal` del padre.
+  - Workers stateless por defecto (sesión fresca por delegación) y profundidad 1 estructural (los workers construidos por el orquestador no reciben tools de delegación ni `ask_user`).
+- **1.26.0** (aditivo, issues #33-#35):
+  - `createAgent({ currentDate: true|false|string })` (default `true`) inyecta la fecha UTC actual como mensaje `system` separado por turno; `false` lo desactiva.
+  - `limits.bareUrlAnswer: "off"|"warn"|"reject"` (default `"off"`) señala/rechaza respuestas que son solo una URL cuando el turno tiene fuentes (`BARE_URL_ANSWER`, `rejectReason: "bare_url_answer"`).
+  - `limits.contextOverflowRetries` (default `0`) compacta y reintenta ante `PROVIDER_CONTEXT_OVERFLOW` (`CONTEXT_OVERFLOW_RETRIED`).
+- **1.26.1** (fix, issue #36): `send({ tools })` ya no excluye en silencio `ask_user` del menú del turno (se exime cuando `clarification` está habilitada). Opt-out real: `clarification: false`. Sin cambio de API de sandbox.
 - **1.6.1**: two fixes, no declared-API change. `createOllamaProvider` used to flatten `options` to the request root, but `/api/chat` reads model parameters (`num_ctx`, `num_predict`, `repeat_penalty`, ...) **nested** in `body.options`: Ollama ignored them silently and served its default context (17 012 → ~2 050 tokens observed in production), also defeating 1.6.0 auto-healing. Now they go nested; `keep_alive`, `format` and `think` stay at the root; an already-nested `options` object is merged and documented flat keys win. `provider.options` (read by the core for the context budget) is unchanged. `limits.retainAttachmentBytes: true` was a dead knob (the state always dropped the bytes): it is now honored (`bytesBase64` persisted together with `mimeType`/`sha256`); the default `false` still keeps attachment bytes out of the state.
 - **1.5.0**: aligned, self-adjusting timeouts. `providerTimeoutMs` follows (and is clamped by) the turn `timeoutMs`, defaults are both 120 000 ms, and `limits: "auto"` derives them from the model profile (`agentKit.suggestLimits`, `agentKit.suggestLimitsForOllamaModel`, `agentKit.detectHostHints`). **Sandbox exposes the two helpers of `compose/batteries-runtime.js` that the namespace does not include**: `autoLimitsFromProvider(provider)` (synchronous: reads `modelInfo()`/`capabilities()` from memory; without prior detection it returns the safe-default profile, 360 s) and `createBatteriesRuntimeAsync(options)` (the complete auto: it refreshes the real Ollama capabilities first — model size and context window, best-effort, never throws — and then resolves the limits). It exists because `createBatteriesRuntime({ limits: "auto" })` resolves in its constructor and therefore cannot see the detection the core performs lazily on the first turn of a session.
 - Video helpers are honest adapters, not native video analysis: strategy is `frames` (or `frames+stt` with an injected `transcriber`), sampling is uniform and bounded (`maxFrames` 6, `maxDurationSec` 60, `width` 512).
@@ -137,7 +149,10 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 - For double-intent turns use `requireTools: ["web_search", "create_file"]` (sequential) instead of stacking regexes; read `REQUIRE_TOOL_UNMET.details.unmet` to tell the user exactly which tool failed. Add `limits.maxToolExecutionsPerTurn` when recovery retries must not multiply tool calls; branch on `statusReason: "tool_budget"` and the counters in `statusDetail`.
 - With small vision models, opt into `send({ attachmentIsolation: "strict" })` and `limits.repeatInAnswer: "warn"`; the note alone was not enough below 1B, and `findStuckRepeat` does not see loops inside a single answer. Since 1.23.1 model-facing strings and `noResponse.reason` are English: match codes/warnings, not prose.
 - `send({ threadId })` uses a base + thread overlay: `markMessage()` after `threadClose()` can go stale because the fold is deterministic text. Keep that in mind when implementing surgical redaction.
-- On Ollama, treat `PROVIDER_CONTEXT_OVERFLOW` as data, not prose: `details.requestedTokens`/`servedTokens`/`httpStatus` (and `reloaded`) tell you whether to compact, raise `num_ctx` or reload. `loadedContext()` is authoritative for what is served; `contextMismatch: "reload"` gives one automatic unload+retry, but the host still decides.
+- For structured follow-up data, prefer `askUserForm: true` (or `ctx.askUser({ questions })` inside a tool) plus `send({ answers, replyToMessageId })` over parsing free text; invalid answers are re-emitted (`FORM_FIELD_INVALID`) without poisoning history.
+- For master-worker flows use `agentKit.createOrchestrator` / `agentKit.createDelegateTool` (core namespace). Workers built by the orchestrator are stateless and depth-1; do not give them delegation tools or user clarification.
+- `send({ tools })` (1.26.1) keeps `ask_user` available when clarification is enabled; do not re-add it manually. Use `clarification: false` only when the host truly wants no user-clarification channel.
+- On Ollama, treat `PROVIDER_CONTEXT_OVERFLOW` as data, not prose: `details.requestedTokens`/`servedTokens`/`httpStatus` (and `reloaded`) tell you whether to compact, raise `num_ctx` or reload. `loadedContext()` is authoritative for what is served; `contextMismatch: "reload"` gives one automatic unload+retry, but the host still decides. `limits.contextOverflowRetries` (1.26.0) can auto-compact+retry before surfacing the error.
 - Since 1.6.1 `createOllamaProvider({ options })` parameters actually reach Ollama (nested `body.options`). Do not re-apply the pre-1.6.1 workaround of nesting them by hand in an ad-hoc request builder; passing an already-nested `options` object is still accepted but no longer necessary.
 - Never enable `runCommand`, `transcribeAudio` or `speak` with `true`: they need configuration.
 - For video input, extract frames and send the returned image attachments with `contextText`; never claim native video understanding.
@@ -169,13 +184,16 @@ This page defines how libOpenFusionAPI documents and consumes `@rdsslab/agentkit
 | Several tools on one turn | `send({ requireTools: [...] })` (1.20.0) | `requireTool` forces only one; keyword `intents` collected one and a half | Double-intent turns end with `REQUIRE_TOOL_UNMET` for the wrong tool |
 | Tool budget across retries | `limits.maxToolExecutionsPerTurn` (1.20.0) | `maxToolCallsPerTurn` resets on every recovery attempt | 20 executions with a cap of 8; `statusReason` says `empty` instead of `tool_budget` |
 | Model-facing strings | Match codes/warnings, not prose (English since 1.23.1) | Hosts matched `[Mensaje citado]` and Spanish `noResponse.reason` | Host that promised a Spanish marker stops recognizing the turn |
+| Structured user input | `askUserForm` + `send({ answers, replyToMessageId })` (1.24.0) | Free-text `ask_user` answers still work; raw text to a form yields `FORM_RAW_ANSWER` | Host parses prose instead of validated field ids/options |
+| Multi-agent delegation | `agentKit.createOrchestrator` / `createDelegateTool` (1.25.0, core namespace) | Manual child sessions still work | Hand-rolled delegation loses structured result, cancel propagation and delegate events |
+| `send({ tools })` subset | `ask_user` stays available when clarification is enabled (1.26.1) | Before 1.26.1 it was silently dropped from the subset | Small-model host loses the only clarification channel with no warning |
 | Generated docs | Edit `functionVars.js`, run `npm run docs:js-api` | Hand-edited `libraries/*.md` are wiped | Lost documentation on regeneration |
 
 ## Verification Metadata
 
-- Last verified date: 2026-12-18
-- Verified package version in this repository: `@rdsslab/agentkit` 1.23.1 (`0140498`)
-- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `README.md`, `src/index.js`, `src/core/session.js`, `src/runtime/runtime.js`, `src/core/limits.js`, `src/core/state.js`, `src/contracts/envelope.js`, `src/contracts/errors.js`, `src/contracts/events.js`, `src/core/tools.js`, `src/providers/capabilities.js`, `src/providers/ollama.js`, `tools/web-search/index.js`, `tools/web-fetch/index.js`, `compose/batteries-runtime.js`, `tools/batteries.js`, `tools/mcp/index.js`, `tools/media/frames/README.md`, `docs/ADAPTADORES.md`)
+- Last verified date: 2026-12-22
+- Verified package version in this repository: `@rdsslab/agentkit` 1.26.1 (`77431aa`)
+- Verified against upstream: https://github.com/rdsslab/libAgentKit (`CHANGELOG.md`, `README.md`, `src/index.js`, `src/core/session.js`, `src/core/orchestrator.js`, `src/core/forms.js`, `src/runtime/runtime.js`, `src/core/limits.js`, `src/core/state.js`, `src/contracts/envelope.js`, `src/contracts/errors.js`, `src/contracts/events.js`, `src/core/tools.js`, `src/providers/capabilities.js`, `src/providers/ollama.js`, `tools/web-search/index.js`, `tools/web-fetch/index.js`, `compose/batteries-runtime.js`, `tools/batteries.js`, `tools/mcp/index.js`, `tools/media/frames/README.md`, `docs/ADAPTADORES.md`, `docs/ORQUESTACION.md`)
 - Verified by: libOpenFusionAPI maintenance workflow
 
 ## Change Response Playbook
