@@ -3,6 +3,7 @@ import {
   getBotById,
   getBotListingById,
   upsertBot,
+  updateBotParams,
   deleteBot,
   enableBot,
   disableBot,
@@ -27,6 +28,10 @@ import {
   maskBotTokens,
   maskBotSnapshot,
 } from "../../../../runtime/botSecretPolicy.js";
+import {
+  validateBotParams,
+  deepEqual,
+} from "../../../../bot-manager/botParamsPolicy.js";
 
 /**
  * ¿Puede este llamador ver el token de un bot en claro?
@@ -286,6 +291,102 @@ export async function fnUpsertBot(params) {
   let r = { code: 200, data: undefined };
   try {
     const data = params.request.body || {};
+
+    // ── Parche parcial de params: { idbot, params } ─────────────────────────
+    // Re-parameterizar un bot sin reenviar idapp/token/code/name (lo necesitan
+    // la GUI, los agentes y el runtime del propio bot vía ofapi.botParams).
+    // Solo se aceptan ESAS dos claves; cualquier otra forma cae en el upsert
+    // completo de abajo, cuyo contrato no cambia. Los params pasan por la misma
+    // política que el helper del sandbox (sin claves sensibles, JSON seguro,
+    // tamaño acotado) y el resultado es idempotente: escribir params idénticos
+    // no crea versión ni reinicia el worker (el hash de configuración cambiaría).
+    const dataKeys = Object.keys(data);
+    const isParamsPatch =
+      typeof data.idbot === "string" &&
+      data.idbot.length > 0 &&
+      data.params !== undefined &&
+      dataKeys.length === 2 &&
+      dataKeys.includes("idbot") &&
+      dataKeys.includes("params");
+
+    if (isParamsPatch) {
+      const existing = await getBotById(data.idbot);
+      if (!existing) {
+        r.code = 404;
+        r.data = { success: false, error: "Bot not found" };
+        return r;
+      }
+      const plain = existing.toJSON ? existing.toJSON() : existing;
+
+      const validation = validateBotParams(data.params);
+      if (!validation.ok) {
+        r.code = 400;
+        r.data = { success: false, error: validation.error };
+        return r;
+      }
+
+      const currentParams =
+        plain.params && typeof plain.params === "object" && !Array.isArray(plain.params)
+          ? plain.params
+          : {};
+
+      if (deepEqual(currentParams, validation.value)) {
+        // Idempotente: sin escritura no hay versión nueva ni reinicio por hash.
+        r.data = {
+          success: true,
+          data: { idbot: data.idbot, params: validation.value, changed: false },
+          created: false,
+        };
+        return r;
+      }
+
+      const updated = await updateBotParams(data.idbot, validation.value);
+      if (!updated) {
+        // Carrera: el bot se borró entre la lectura y la escritura.
+        r.code = 404;
+        r.data = { success: false, error: "Bot not found" };
+        return r;
+      }
+
+      // El parche versiona el cambio como toda escritura de configuración del
+      // bot (snapshot completo con los params nuevos; dedup por hash). Un fallo
+      // del respaldo nunca tumba la respuesta, igual que en upsertBot.
+      try {
+        const { createBotBackup } = await import("../../../../../db/bot_backup.js");
+        await createBotBackup({
+          data: { ...plain, params: validation.value },
+          idbot: data.idbot,
+        });
+      } catch (backupError) {
+        console.error("[fnUpsertBot] Error creating bot backup for params patch:", backupError);
+      }
+
+      // Un cambio de params es un cambio de configuración: petición implícita
+      // de reintento, igual que el upsert completo (el hash reiniciará el
+      // worker, pero solo si el cooldown no lo bloquea).
+      resetBotBackoff(params, data.idbot, "params_changed");
+
+      r.data = {
+        success: true,
+        data: { idbot: data.idbot, params: validation.value, changed: true },
+        created: false,
+      };
+
+      await recordAudit(params, {
+        action: AUDIT_ACTIONS.UPDATE,
+        entity_type: AUDIT_ENTITY_TYPES.BOT,
+        entity_id: data.idbot,
+        idapp: plain.idapp,
+        environment: plain.environment || null,
+        before: { params: currentParams },
+        after: { params: validation.value },
+        status: true,
+        result_code: 200,
+      });
+      return r;
+    }
+
+    // ── Upsert completo (contrato sin cambios) ──────────────────────────────
     if (!data.idapp || !data.token || !data.code || !data.name) {
       r.code = 400;
       r.data = {

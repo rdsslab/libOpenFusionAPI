@@ -531,18 +531,24 @@ export class BotLifecycleTask {
             bot.code,
             bot.environment,
             // Precedencia: appvars del ambiente < params del bot < idapp.
-            // `$_APP_VARS_` se agrega al final para dar la misma doble exposición
-            // (nombre directo + objeto agrupado) que el sandbox de endpoints JS.
+            // `$_APP_VARS_` se agrega al final con la MISMA precedencia para dar la
+            // doble exposición (nombre directo + objeto agrupado) que el sandbox de
+            // endpoints JS: así el bot lee TODA su configuración (AppVars + params)
+            // por un único camino.
             {
               ...env_vars,
               ...bot.params,
               idapp: bot.idapp,
-              $_APP_VARS_: env_vars,
+              $_APP_VARS_: { ...env_vars, ...bot.params },
             },
             bot.idapp,
             // Se propaga para que los `ofapi.log` del bot compartan el trace de la corrida.
             // No entra en el hash de configuración, así que no provoca reinicios.
             this.traceForBot(bot.idbot),
+            // Los `params` del bot son también entrada EXPLÍCITA del hash de
+            // configuración: el contrato "cambiar la parametrización reinicia el
+            // worker" ya no depende de que el merge de arriba siga existiendo.
+            bot.params,
           );
         } catch (error) {
           // `startBot` rechaza la promesa por el mismo fallo que el manager ya emitió

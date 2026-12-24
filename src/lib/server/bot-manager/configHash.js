@@ -3,7 +3,11 @@
  *
  * El hash decide cuándo un bot en ejecución debe reiniciarse. Solo deben afectar al
  * hash las entradas que cambian el comportamiento del bot: el `token` resuelto, el
- * `code` y las variables de aplicación con las que el código realmente corre.
+ * `code`, las variables de aplicación con las que el código realmente corre y los
+ * `params` del bot (`ofapi_bot.params`), que el ciclo de vida inyecta en el sandbox
+ * junto a las AppVars. `params` es una entrada EXPLÍCITA del hash: el contrato
+ * "cambiar la parametrización reinicia el worker" no debe depender de que alguien
+ * recuerde fusionarla en `app_env_vars`.
  *
  * Las AppVars de cursor/dedup son estado en ejecución, NO configuración:
  * `$_VAR_ADMIN_ALERT_CURSOR`, `$_VAR_GROUP_APP_CURSORS`,
@@ -12,6 +16,11 @@
  * ciclo de 10 s y reiniciaba el bot con `drop_pending_updates: true`, descartando en
  * silencio mensajes de los usuarios (p. ej. un `/start` enviado justo en esa ventana)
  * y arrastrando a los bots con su reintento de arranque cada pocos minutos.
+ *
+ * La serialización es determinista en PROFUNDIDAD (`canonicalize` ordena las claves
+ * de todos los objetos anidados): si solo se ordenaran las del primer nivel,
+ * reordenar claves internas (p. ej. dentro de un objeto que el bot persiste en
+ * `params`) cambiaría el hash y produciría reinicios espurios.
  */
 
 import crypto from "node:crypto";
@@ -58,18 +67,43 @@ const stripRuntimeStateVars = (obj) => {
 };
 
 /**
- * Calcula el hash de configuración de un bot. Cada variable de estado que cambie su
- * valor no altera el hash; un cambio de `token`, `code` o de una AppVar de configuración
- * sí lo hace y provoca el reinicio del worker.
+ * Copia `value` con las claves de TODOS los objetos ordenadas (recursivamente).
+ * Los arrays conservan su orden (es significativo). Los primitivos y los objetos
+ * no planos (fechas, buffers, …) pasan tal cual: el hash los serializa como los
+ * serialice `JSON.stringify`.
  *
- * @param {{token: string, code: string, app_env_vars: Object}} input
+ * @param {any} value
+ * @returns {any}
+ */
+const canonicalize = (value) => {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(canonicalize);
+  const out = {};
+  for (const key of Object.keys(value).sort()) {
+    out[key] = canonicalize(value[key]);
+  }
+  return out;
+};
+
+/**
+ * Calcula el hash de configuración de un bot. Cada variable de estado que cambie su
+ * valor no altera el hash; un cambio de `token`, `code`, de una AppVar de configuración
+ * o de un `params` sí lo hace y provoca el reinicio del worker.
+ *
+ * `params` llega explícito (el ciclo de vida lo pasa además fusionado en
+ * `app_env_vars` para inyectarlo en el sandbox; duplicarlo aquí es inofensivo y
+ * hace que el contrato no dependa del merge). Las claves con sufijo de
+ * estado/cursor se excluyen también de `params`, coherente con las AppVars.
+ *
+ * @param {{token: string, code: string, app_env_vars: Object, params?: Object}} input
  * @returns {string}
  */
-export const buildBotConfigHash = ({ token, code, app_env_vars }) => {
+export const buildBotConfigHash = ({ token, code, app_env_vars, params }) => {
   const config = JSON.stringify({
     token,
     code,
-    app_env_vars: stripRuntimeStateVars(app_env_vars || {}),
+    app_env_vars: canonicalize(stripRuntimeStateVars(app_env_vars || {})),
+    params: canonicalize(stripRuntimeStateVars(params || {})),
   });
   return crypto.createHash("sha256").update(config).digest("hex");
 };

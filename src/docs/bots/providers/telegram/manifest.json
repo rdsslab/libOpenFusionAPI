@@ -15,10 +15,11 @@
       "grammyPlugins (autoRetry, conversations, createConversation, Menu, I18n, fmt, hydrate, hydrateFiles, Router, emoji)",
       "$BOT",
       "$BOT_TOKEN",
-      "$_APP_VARS_",
+      "$_APP_VARS_ (AppVars + bot params)",
       "app_vars_by_direct_name",
       "bot_params",
       "idapp",
+      "ofapi.botParams (async get/update of this bot's own non-sensitive params; bot workers only)",
       "functionsVars (same injected library pool as the JS handler)"
     ]
   },
@@ -45,7 +46,7 @@
   "fields": {
     "token": "Telegram Bot API token from @BotFather, or an application variable reference such as $_VAR_TELEGRAM_TOKEN (resolved for the bot's environment).",
     "code": "JavaScript that registers handlers on the pre-created $BOT instance. Never instantiate the bot and never call $BOT.start().",
-    "params": "Extra JSON merged into the sandbox AFTER the application AppVars, so params win on key collisions."
+    "params": "Non-sensitive JSON configuration merged into the sandbox AFTER the application AppVars (params win on key collisions) and also exposed inside $_APP_VARS_. Write paths (upsert_bot {idbot, params} patch and ofapi.botParams.update) reject sensitive keys and are idempotent. Changing params restarts the worker."
   },
   "error_types": {
     "INVALID_TOKEN": "Telegram answered 401 (GrammyError). The token is wrong or revoked.",

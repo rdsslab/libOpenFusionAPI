@@ -178,6 +178,30 @@ export const getBotListingById = async (idbot, options = {}) => {
 };
 
 /**
+ * Lee únicamente los `params` de un bot (sin token ni código).
+ *
+ * Lo consume el helper del sandbox (`ofapi.botParams.get()`, ver
+ * bot-manager/botParamsSandbox.js), que necesita la versión PERSISTIDA de los
+ * params, no la instantánea con la que arrancó el worker.
+ *
+ * @param {string} idbot - UUID del bot
+ * @returns {Promise<object|null>} los `params` (objeto ya parseado) o null si el
+ *   bot no existe o no tiene params
+ */
+export const getBotParams = async (idbot) => {
+  if (!idbot) return null;
+  try {
+    const bot = await Bot.findByPk(idbot, { attributes: ["idbot", "params"] });
+    if (!bot) return null;
+    const plain = bot.toJSON ? bot.toJSON() : bot;
+    return plain.params ?? null;
+  } catch (error) {
+    console.error("[bot.js] Error in getBotParams:", error);
+    throw error;
+  }
+};
+
+/**
  * Obtiene el catálogo de bots con filtros opcionales.
  * NO incluye el token ni el código por defecto (seguridad).
  *
@@ -364,6 +388,34 @@ export const updateBotRuntimeState = async (idbot, patch = {}) => {
     return updated > 0;
   } catch (error) {
     console.error("[bot.js] Error in updateBotRuntimeState:", error, values);
+    throw error;
+  }
+};
+
+/**
+ * Actualiza únicamente los `params` de un bot (parche parcial).
+ *
+ * No toca `code`, `token`, `enabled` ni las columnas de estado del runtime: es
+ * la vía de escritura para re-parameterizar un bot sin reenviar su configuración
+ * completa (la usa el parche `{idbot, params}` de `fnUpsertBot` y el helper
+ * `ofapi.botParams.update()` del sandbox). A diferencia de `Bot.update` en bloque,
+ * pasa por el setter del modelo (`JSON_ADAPTER.setData`), el mismo camino probado
+ * que `upsertBot` en todos los dialectos (en MSSQL el setter serializa el JSON).
+ *
+ * @param {string} idbot
+ * @param {Object} params - nuevos `params` (objeto JSON ya validado por el llamador)
+ * @returns {Promise<boolean>} true si se actualizó al menos 1 fila
+ */
+export const updateBotParams = async (idbot, params) => {
+  if (!idbot) return false;
+  try {
+    const bot = await Bot.findByPk(idbot);
+    if (!bot) return false;
+    bot.params = params;
+    await bot.save({ fields: ["params"] });
+    return true;
+  } catch (error) {
+    console.error("[bot.js] Error in updateBotParams:", error);
     throw error;
   }
 };

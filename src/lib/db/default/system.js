@@ -14878,10 +14878,10 @@ export const system_app = {
         "enabled": true,
         "name": "upsert_bot",
         "title": "Upsert Bot",
-        "description": "WRITE OPERATION: This tool modifies persistent data or runtime system state. Use only with explicit user authorization.\nPrecondition: Confirm user intent before execution and provide exact target identifiers.\nCreates or updates a messaging bot. Required fields: idapp, name, token, code. Optional fields: idbot, provider (default: telegram), description, environment, enabled, params. Only telegram bots are executed by the runtime today; other providers are stored for future use.\nPREREQUISITE: call `get_bot_skill` and then `get_bot_provider_skill` BEFORE using this tool. Do not compose `code` from the example payload alone — it will not work.\n`code` must register handlers on the pre-created `$BOT` instance (e.g. `$BOT.on(\"message:text\", ...)`). A script that registers no handler makes the worker fail with \"Code did not define a valid $BOT instance.\". Never call `new grammy.Bot(...)` and never call `$BOT.start()`.\n`token` should reference an application variable (any value starting with `$_`, e.g. `$_VAR_TELEGRAM_TOKEN`, created with `appvar_upsert` using that exact prefixed name for the bot's environment); a literal token is also accepted. This tool returns a `warning` field when the referenced variable does not exist yet.\nA 200 response only means the row was saved. Verify real startup with `get_system_logs` filtering `idendpoint = <idbot>` and expecting a `bot_started` event.",
+        "description": "WRITE OPERATION: This tool modifies persistent data or runtime system state. Use only with explicit user authorization.\nPrecondition: Confirm user intent before execution and provide exact target identifiers.\nCreates or updates a messaging bot in two payload modes.\nMODE 1 (full create/update): required fields idapp, name, token, code; optional fields idbot, provider (default: telegram), description, environment, enabled, params. A full update overwrites every field it carries.\nMODE 2 (params-only patch): send exactly `idbot` and `params` and nothing else — updates ONLY the bot's parameters, without resending the rest of the configuration. Idempotent: if the resulting params are identical to the current ones the response says `changed: false` and nothing is written (no new version, no restart). Rejects sensitive keys (token, api_key, *_TOKEN, *_KEY, ...) and oversized payloads: params hold non-sensitive configuration only; secrets belong in the bot token or in AppVars. Any params change restarts the worker within ~10s, so never store volatile values (timestamps, counters) there.\nOnly telegram bots are executed by the runtime today; other providers are stored for future use.\nPREREQUISITE: call `get_bot_skill` and then `get_bot_provider_skill` BEFORE using this tool. Do not compose `code` from the example payload alone — it will not work.\n`code` must register handlers on the pre-created `$BOT` instance (e.g. `$BOT.on(\"message:text\", ...)`). A script that registers no handler makes the worker fail with \"Code did not define a valid $BOT instance.\". Never call `new grammy.Bot(...)` and never call `$BOT.start()`.\n`token` should reference an application variable (any value starting with `$_`, e.g. `$_VAR_TELEGRAM_TOKEN`, created with `appvar_upsert` using that exact prefixed name for the bot's environment); a literal token is also accepted. This tool returns a `warning` field when the referenced variable does not exist yet.\nA 200 response only means the row was saved. Verify real startup with `get_system_logs` filtering `idendpoint = <idbot>` and expecting a `bot_started` event.",
         "operation_mode": "write",
         "requires_explicit_confirmation": true,
-        "side_effects": "Creates or overwrites a bot definition. On the next lifecycle poll (within ~10s) the worker restarts with the new code and token, so an update interrupts and replaces a bot that may be serving users. The configuration being replaced is versioned first, so the previous state can be recovered with 'bot_change_history' plus 'bot_restore_version'.",
+        "side_effects": "Creates or overwrites a bot definition. On the next lifecycle poll (within ~10s) the worker restarts with the new code and token, so an update interrupts and replaces a bot that may be serving users. The configuration being replaced is versioned first, so the previous state can be recovered with 'bot_change_history' plus 'bot_restore_version'. The params-only patch ({idbot, params}) has the same restart effect on a smaller surface, and an identical patch writes nothing.",
         "safe_alternative": "Call 'list_bots' first to confirm the `idbot` and the current configuration, and read 'get_bot_skill' plus 'get_bot_provider_skill' before composing `code`."
       },
       "ctrl": {},
@@ -14896,12 +14896,12 @@ export const system_app = {
               "idbot": {
                 "type": "string",
                 "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-                "description": "Bot UUID. Omit to create a new bot."
+                "description": "Bot UUID. Omit to create a new bot, or send it together with `params` only (mode 2) to patch the bot's parameters without resending the rest of the configuration."
               },
               "idapp": {
                 "type": "string",
                 "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-                "description": "Application UUID that owns this bot."
+                "description": "Application UUID that owns this bot. Required in mode 1 (full create/update)."
               },
               "name": {
                 "type": "string",
@@ -14941,10 +14941,14 @@ export const system_app = {
               },
               "params": {
                 "type": "object",
-                "description": "Additional bot parameters."
+                "description": "Additional bot parameters: non-sensitive configuration only. Sensitive keys (token, api_key, *_TOKEN, *_KEY, ...) and oversized payloads are rejected in params-patch mode and by the bot sandbox helper (ofapi.botParams). Changing params restarts the bot worker, so never store volatile values there."
               }
             },
-            "required": ["idapp", "name", "token", "code"],
+            // No top-level `required`: the tool accepts two payload modes (full
+            // create/update with idapp+name+token+code, or the {idbot, params}
+            // patch) and the JSON-Schema-to-Zod converter drops root combinators
+            // when the base is an object schema. fnUpsertBot enforces the mode 1
+            // required fields server-side with an explicit 400.
             "additionalProperties": false
           }
         },

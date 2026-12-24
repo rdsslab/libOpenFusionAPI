@@ -78,6 +78,31 @@ $BOT.on("message:text", async (ctx) => {
 
 Use application variables for environment-specific identifiers, feature flags, URLs, and secrets. Use `params` for non-sensitive per-bot configuration — remember `params` overrides AppVars with the same key.
 
+## Persisting bot params
+
+`ofapi.botParams` lets the bot persist its own non-sensitive configuration without any credential. `update(patch)` shallow-merges over the persisted params, rejects sensitive keys and oversize payloads, and is idempotent (writing the same values writes nothing). **Any real change restarts this worker** (hot restart, no message loss), so the bot reads the new values after the restart — never store volatile values like timestamps or counters.
+
+```javascript
+// Persist a per-user choice made from an inline-menu callback.
+$BOT.callbackQuery(/^model:(.+)$/, async (ctx) => {
+  const model = ctx.match[1];
+
+  const current = await ofapi.botParams.get();
+  const byUser = current.intentPolicyByUser || {};
+  byUser[String(ctx.from.id)] = `decision:${model}`;
+
+  await ofapi.botParams.update({ intentPolicyByUser: byUser });
+  await ctx.answerCallbackQuery("Guardado. El bot se reiniciará y aplicará el cambio.");
+});
+
+// Read the whole configuration through one path (AppVars + params).
+$BOT.command("config", async (ctx) => {
+  await ctx.reply(JSON.stringify($_APP_VARS_, null, 2));
+});
+```
+
+The same params can be written from outside with `upsert_bot` in params-patch mode (`{ idbot, params }`).
+
 ## Calling internal OpenFusionAPI endpoints
 
 ```javascript

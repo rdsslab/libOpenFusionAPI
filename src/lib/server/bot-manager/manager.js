@@ -114,13 +114,17 @@ export class BotManager extends EventEmitter {
    * @param {string} token - Telegram Bot Token
    * @param {string} code - The Javascript code string to execute (grammY-based)
    * @param {string} environment - The environment to run the bot in (e.g. 'dev', 'prd')
-   * @param {Object} app_env_vars - The appvars object to run the bot in (e.g. 'dev', 'prd')
+   * @param {Object} app_env_vars - The appvars object to run the bot in (e.g. 'dev', 'prd').
+   *   El ciclo de vida fusiona aquí los `params` del bot (además de pasárselos aparte).
    * @param {string} [idapp] - The UUID of the application
    * @param {string} [traceId] - trace_id de la corrida, compartido por todos los logs
    *   del intento de arranque y por los `ofapi.log` del código del bot. Deliberadamente
    *   fuera del hash de configuración: cambiarlo no debe reiniciar el worker.
+   * @param {Object} [params] - `params` del bot (`ofapi_bot.params`), entrada EXPLÍCITA
+   *   del hash de configuración: un cambio de parametrización debe reiniciar el worker
+   *   aunque el merge en `app_env_vars` cambiara en el futuro.
    */
-  async startBot(botId, token, code, environment, app_env_vars, idapp, traceId) {
+  async startBot(botId, token, code, environment, app_env_vars, idapp, traceId, params = null) {
     if (!(botId && token && code && token.length > 0 && code.length > 0)) {
       this.emit("bot_log", {
         botId,
@@ -162,10 +166,11 @@ export class BotManager extends EventEmitter {
 
     const existingEntry = this.activeBots.get(botId);
 
-    // El hash solo considera token, code y las AppVars de configuración: las variables
+    // El hash considera token, code, las AppVars de configuración y los `params`
+    // del bot (entrada explícita, no solo el merge en app_env_vars). Las variables
     // de estado/cursor que los escaneos internos actualizan fuera de banda (ver
     // configHash.js) no deben producir reinicios de un bot en RUNNING.
-    const configHash = buildBotConfigHash({ token, code, app_env_vars });
+    const configHash = buildBotConfigHash({ token, code, app_env_vars, params });
 
     // Un reinicio por cambio de configuración arranca un bot que YA estaba arriba: los
     // mensajes llegados durante la ventana de parada/arranque no deben descartarse.
@@ -181,7 +186,9 @@ export class BotManager extends EventEmitter {
           type: "INFO",
           error: null,
           botInfo: existingEntry.botInfo,
-          message: { event: "bot_restarting", reason: "code_changed" }
+          // El reinicio lo provoca cualquier cambio de configuración (token, code,
+          // AppVars o params), no solo el código: el motivo genérico es el honesto.
+          message: { event: "bot_restarting", reason: "config_changed" }
         });
         try {
           await this.stopBot(botId);

@@ -113,6 +113,14 @@ async function runAllTests() {
         args: ["bot_config_hash_test.js"],
       },
       {
+        // Puro: política de `params` de los bots (issue #43) — claves sensibles,
+        // valores JSON seguros, tope de tamaño, merge superficial e igualdad
+        // profunda (idempotencia que evita reinicios en bucle del worker).
+        label: "bot_params_policy_test.js",
+        command: "node",
+        args: ["bot_params_policy_test.js"],
+      },
+      {
         label: "bot_system_routes_test.js",
         command: "node",
         args: ["bot_system_routes_test.js"],

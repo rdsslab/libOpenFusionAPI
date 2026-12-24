@@ -6,7 +6,12 @@
  * Protege el comportamiento que arregla el reinicio en bucles por cursores: un cambio de
  * valor en una AppVar de estado/cursor (escritas fuera de banda por las tareas de
  * intervalo) NO debe cambiar el hash ni reiniciar un bot en RUNNING; un cambio de token,
- * de code o de una AppVar de configuración SÍ debe reiniciarlo.
+ * de code, de una AppVar de configuración o de los `params` del bot SÍ debe reiniciarlo.
+ *
+ * Desde el issue #43 los `params` son además una entrada EXPLÍCITA del hash (no solo
+ * el merge que hace BotLifecycleTask en app_env_vars) y la serialización es
+ * determinista en profundidad: reordenar claves anidadas no produce reinicios
+ * espurios.
  */
 
 import assert from "node:assert/strict";
@@ -144,6 +149,121 @@ test("la misma entrada dos veces produce el mismo hash", () => {
   const a = buildBotConfigHash({ token: TOKEN, code: CODE, app_env_vars: ENV_VARS });
   const b = buildBotConfigHash({ token: TOKEN, code: CODE, app_env_vars: ENV_VARS });
   assert.equal(a, b);
+});
+
+console.log("\nbuildBotConfigHash — params del bot (entrada explícita, issue #43)");
+
+// Forma exacta con la que BotLifecycleTask.runOnce() llama a startBot: los params
+// viajan FUNDIDOS en app_env_vars (se inyectan en el sandbox) y además como entrada
+// EXPLÍCITA del hash. Los tests cubren las dos vías.
+const lifecycleMerge = (envVars, params) => ({
+  ...envVars,
+  ...params,
+  idapp: ENV_VARS.idapp,
+  $_APP_VARS_: { ...envVars, ...params },
+});
+
+test("un cambio de params cambia el hash (entrada explícita)", () => {
+  const before = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { intentPolicyDefault: "auto" },
+  });
+  const after = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { intentPolicyDefault: "off" },
+  });
+  assert.notEqual(after, before);
+});
+
+test("el contrato explícito no depende del merge en app_env_vars", () => {
+  // Aunque el llamador dejara de fusionar params en app_env_vars (refactor),
+  // pasarlos explícitos sigue provocando el reinicio.
+  const before = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { a: 1 },
+  });
+  const after = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { a: 2 },
+  });
+  assert.notEqual(after, before);
+});
+
+test("params ausente, null y {} producen el mismo hash", () => {
+  const a = buildBotConfigHash({ token: TOKEN, code: CODE, app_env_vars: ENV_VARS });
+  const b = buildBotConfigHash({ token: TOKEN, code: CODE, app_env_vars: ENV_VARS, params: null });
+  const c = buildBotConfigHash({ token: TOKEN, code: CODE, app_env_vars: ENV_VARS, params: {} });
+  assert.equal(a, b);
+  assert.equal(b, c);
+});
+
+test("reordenar claves ANIDADAS de params NO cambia el hash (sin reinicios espurios)", () => {
+  const before = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { byUser: { ana: "auto", luis: "off" }, model: "tev1:0.8b" },
+  });
+  const after = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { model: "tev1:0.8b", byUser: { luis: "off", ana: "auto" } },
+  });
+  assert.equal(after, before);
+});
+
+test("reordenar claves anidadas de app_env_vars tampoco cambia el hash", () => {
+  const before = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: { ...ENV_VARS, cfg: { b: 2, a: 1 } },
+  });
+  const after = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: { ...ENV_VARS, cfg: { a: 1, b: 2 } },
+  });
+  assert.equal(after, before);
+});
+
+test("claves de params con sufijo de estado/cursor se excluyen del hash", () => {
+  const before = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { sync_cursor: "v1", keep: 1 },
+  });
+  const after = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: ENV_VARS,
+    params: { sync_cursor: "v2", keep: 1 },
+  });
+  assert.equal(after, before);
+});
+
+test("la forma de merge del lifecycle sigue reiniciando al cambiar params", () => {
+  // Comportamiento preexistente (params fundidos en app_env_vars): se conserva.
+  const before = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: lifecycleMerge({ $_VAR_TELEGRAM_TOKEN: TOKEN }, { p: "1" }),
+  });
+  const after = buildBotConfigHash({
+    token: TOKEN,
+    code: CODE,
+    app_env_vars: lifecycleMerge({ $_VAR_TELEGRAM_TOKEN: TOKEN }, { p: "2" }),
+  });
+  assert.notEqual(after, before);
 });
 
 console.log(`\n=== ${passed} passed, ${failed} failed ===`);

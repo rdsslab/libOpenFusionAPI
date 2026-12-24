@@ -70,7 +70,11 @@ parentPort.on("message", async (message) => {
               idapp: app_env_vars?.idapp || null,
               idendpoint: botId,
             }
-          }
+          },
+          // Marca este sandbox como worker de bot y acota `ofapi.botParams` a
+          // este idbot: el helper solo puede leer/escribir los params de este
+          // bot (ver bot-manager/botParamsSandbox.js).
+          bot: { idbot: botId },
         },
         method: "BOT",
         url: `telegram://bot/${botId}`,

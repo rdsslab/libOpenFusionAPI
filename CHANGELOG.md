@@ -18,6 +18,31 @@ see [MIGRATION.md](./MIGRATION.md).
 
 ---
 
+## [16.12.0] - 2026-12-24
+
+### Added
+
+- **Bots – `ofapi.botParams` en el sandbox del bot (issue #43)**: helper asíncrono `get()` / `update(patch)` para que el código del bot persista su propia parametrización **no sensible** sin JWT ni reenviar `code`/`token`. Nace acotado al `idbot` del worker que lo invoca (`worker.js` inyecta `openfusionapi.bot = { idbot }` en la request del sandbox): un bot no puede leer ni modificar los params de otro. `update(patch)` hace merge superficial sobre los params persistidos, aplica la política (`src/lib/server/bot-manager/botParamsPolicy.js`: claves sensibles rechazadas —coincidencia exacta con `SENSITIVE_KEYS` + sufijos `_TOKEN`/`_KEY`/`_SECRET`/`_PASSWORD`, en cualquier nivel—, valores JSON seguros, tope de 64 KB) y es **idempotente**: si el resultado es idéntico a lo persistido no escribe (evita reinicios en bucle, porque un cambio de params cambia el hash de configuración). Cada escritura real queda auditada con actor `bot`. La clave solo existe en workers de bot; en el sandbox de endpoints HTTP no aparece.
+- **Bots – parche de params en `upsert_bot` (issue #43)**: `POST /api/system/bots/prd` acepta ahora exactamente `{ idbot, params }` (nada más) y actualiza **solo** los params, sin exigir `idapp`/`token`/`code`/`name`. Idempotente (`changed: false` y sin escritura si el resultado no cambia), versiona el snapshot completo en `ofapi_bot_bkp`, audita `before`/`after` y resetea el backoff del bot (`params_changed`). El modo completo no cambia su contrato. Capa de BD nueva: `getBotParams` / `updateBotParams` en `src/lib/db/bot.js` (la escritura pasa por el setter del modelo, el camino probado por `upsertBot` en todos los dialectos).
+- **Bots – `params` dentro de `$_APP_VARS_`**: el objeto agrupado expone ahora AppVars + params (misma precedencia: params ganan), para que el bot lea toda su configuración por un único camino (parte opcional del issue #43).
+
+### Changed
+
+- **Bots – `params` como entrada EXPLÍCITA del hash de configuración (issue #43)**: `buildBotConfigHash` y `BotManager.startBot` reciben `params` aparte. El comportamiento "cambiar params reinicia el worker" ya existía (`BotLifecycleTask` los fusiona en `app_env_vars` antes de hashear —el issue #43 partía de la lectura de un comentario anticuado en `manager.js`), pero el contrato era implícito; ahora no depende de que el merge siga existiendo y está fijado por tests.
+- **Bots – serialización determinista en profundidad**: `canonicalize` ordena recursivamente las claves de todos los objetos antes de hashear. Antes solo se ordenaban el primer nivel y `$_APP_VARS_`, así que reordenar claves anidadas (p. ej. dentro de un objeto que el bot persiste en `params`) cambiaba el hash y producía **reinicios espurios**. Las variables de estado/cursor (`*_CURSOR`/`*_CURSORS`) siguen excluidas, ahora también de `params`.
+- **Bots – motivo del evento `bot_restarting`**: `"code_changed"` → `"config_changed"` (el reinicio lo provoca cualquier cambio de configuración: token, code, AppVars o params). El nombre del evento no cambia.
+- **MCP – `upsert_bot`**: la descripción documenta los dos modos de payload (completo y parche `{idbot, params}`); el esquema de entrada ya no declara `required` de nivel raíz (el conversor JSON-Schema→Zod descarta los combinadores raíz cuando la base es un objeto; `fnUpsertBot` sigue exigiendo los campos del modo completo server-side con un 400 explícito). El seed se reaplica en el arranque (`defaultApps`).
+
+### Docs
+
+- `src/docs/bots/README.md`: nueva sección **Bot params** (política, las dos vías de escritura, reinicio por cambio) y bala "Restart on change" actualizada.
+- `src/docs/bots/AI_SKILL.md`: modelo de datos, sandbox (`$_APP_VARS_` con params), política y vías de escritura de params, workflow CRUD y versionado.
+- `src/docs/bots/providers/telegram/README.md`, `AI_SKILL.md` y `examples.md` (nueva sección "Persisting bot params") y `manifest.json`: superficie del sandbox actualizada.
+- `functionVars.js`: metadato de `ofapi` ampliado con `botParams`; `src/docs/handlers/JS/libraries/ofapi.md` regenerado con `npm run docs:js-api`.
+- Tests: nuevo `dev/test/bot_params_policy_test.js` (20 casos, módulo puro) y `dev/test/bot_config_hash_test.js` ampliado a 17 casos (params explícitos, canonización profunda, exclusión de cursores, forma de merge del lifecycle).
+
+---
+
 ## [16.11.0] - 2026-12-22
 
 ### Changed

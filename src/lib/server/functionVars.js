@@ -78,6 +78,7 @@ import {
 import { isValidHttpStatusCode } from "../handler/utils.js";
 import { default_port } from "./utils_path.js";
 import { createLog } from "../db/log.js";
+import { createBotParamsHelper } from "./bot-manager/botParamsSandbox.js";
 import uFetch from "@rdsslab/uFetch";
 import jwt from "jsonwebtoken";
 import { getCorrectedNowSeconds } from "./timeSync.js";
@@ -740,6 +741,11 @@ export const listFunctionsVars = (request, reply, environment) => {
 
   const own_repo = "https://github.com/rdsslab/libOpenFusionAPI";
 
+  // idbot del bot dueño de este sandbox: solo lo inyecta worker.js
+  // (`openfusionapi.bot = { idbot }`). Define si `ofapi.botParams` existe; en el
+  // sandbox de endpoints HTTP no hay bot dueño y la clave no aparece.
+  const botSandboxId = request?.openfusionapi?.bot?.idbot || null;
+
   const ofapi = {
     server: reply ? reply?.openfusionapi?.server : undefined,
     genToken: request && reply ? GenToken : undefined,
@@ -823,6 +829,13 @@ export const listFunctionsVars = (request, reply, environment) => {
         console.error("[URGENTE] deofapi: Error inesperado en ofapi.log:", err);
       }
     },
+
+    // Solo existe dentro del worker de un bot: el helper nace acotado al `idbot`
+    // de este worker, así que un bot solo puede leer/escribir SUS propios params.
+    // Ver src/lib/server/bot-manager/botParamsSandbox.js.
+    ...(botSandboxId
+      ? { botParams: createBotParamsHelper({ idbot: botSandboxId, request }) }
+      : {}),
   };
 
   return {
@@ -867,10 +880,12 @@ $_RETURN_DATA_ = {
           { name: "genToken", type: "function", description: "Signs a JWT token for OpenFusionAPI usage." },
           { name: "throw", type: "function", description: "Throws a controlled HTTP exception." },
           { name: "log", type: "function", description: "Saves a log entry asynchronously in the high-performance log queue (accepts message, data, level)." },
+          { name: "botParams", type: "object", description: "Messaging-bot workers only (never present in endpoint handlers): read/persist this bot's own non-sensitive params. Async get() and update(patch); update shallow-merges the patch over the persisted params, rejects sensitive keys and oversized payloads, is idempotent (an unchanged result writes nothing) and audits every write. A params change restarts the bot worker, so never store volatile values (timestamps, counters) there." },
         ],
       },
       notes: [
         "Use ofapi.throw when you need a structured HTTP error from JS handler code.",
+        "ofapi.botParams exists only inside messaging-bot workers, scoped to the bot's own idbot (a bot cannot read or modify another bot's params). Secrets never go in params: they live in the bot token or in AppVars.",
       ],
     },
     xmlCrypto: {

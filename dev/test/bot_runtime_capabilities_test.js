@@ -133,7 +133,18 @@ async function runTests() {
   assert.ok(!worker.includes("new grammy.Bot($BOT_TOKEN)"), "the worker must own the bot instance");
 
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "14.4.0");
+  // La versión NO se fija aquí: este test quedó roto con cada release desde
+  // 14.4.0. La garantía que de verdad importa es que package.json y la entrada
+  // más reciente del CHANGELOG concuerden (version_sync_test.js la cubre además
+  // contra la API servida).
+  const changelog = read("CHANGELOG.md");
+  const latestEntry = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m);
+  assert.ok(latestEntry, "CHANGELOG.md must have a version entry");
+  assert.equal(
+    pkg.version,
+    latestEntry[1],
+    "package.json version must match the newest CHANGELOG entry"
+  );
   for (const dep of EXPECTED_DEPS) {
     assert.ok(pkg.dependencies[dep], `${dep} must be a runtime dependency`);
   }
@@ -158,7 +169,10 @@ async function runTests() {
     assert.ok(read(doc).includes("grammyPlugins"), `${doc} must mention grammyPlugins`);
   }
   assert.match(read("src/docs/flows/BACKGROUND.md"), /all 29 Update types/);
-  assert.match(read("CHANGELOG.md"), /^## \[14\.4\.0\]/m);
+  assert.ok(
+    changelog.includes(`[${pkg.version}]`),
+    "CHANGELOG.md must document the current version"
+  );
 }
 
 try {

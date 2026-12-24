@@ -18,9 +18,10 @@ You are an expert **Telegram Bot Developer** using the **grammY** library. You d
 | `$BOT_TOKEN` | The **resolved** token string (AppVar references are already replaced). |
 | `grammy` | The full grammY module namespace: `Bot`, `InlineKeyboard`, `Keyboard`, `GrammyError`, `HttpError`, plus built-ins `session`, `lazySession`, `MemorySessionStorage`, `Composer`, `matchFilter`, `InputFile`, `BotError`, `webhookCallback` (not usable here). |
 | `grammyPlugins` | Official plugin namespace: `autoRetry`, `conversations`, `createConversation`, `Menu`, `I18n`, `fmt`, `hydrate`, `hydrateFiles`, `Router`, `emoji`. See "Official plugins" below. |
-| `$_APP_VARS_` + direct names | The application variables of the bot's `environment`. |
+| `$_APP_VARS_` + direct names | The application variables of the bot's `environment`; `$_APP_VARS_` also carries the bot's `params` (params win on collisions), so one object exposes the whole configuration. |
 | `params` keys | Every key of `ofapi_bot.params`, merged **over** the AppVars. |
 | `idapp` | UUID of the owning application. |
+| `ofapi.botParams` | Bot workers only: async `get()` / `update(patch)` for this bot's own non-sensitive params (scoped to its `idbot`, sensitive keys rejected, idempotent, audited). A params change restarts the worker. See "Persisting bot params" in `examples.md`. |
 | injected libraries | The same `functionsVars` pool as the JS handler (`ofapi`, `uFetchAutoEnv`, `luxon`, `console`, …). |
 
 ---

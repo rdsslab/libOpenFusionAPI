@@ -44,7 +44,7 @@ The `provider` column selects the messaging platform. It is a lowercase string (
 | `code` | TEXT | JavaScript executed by the bot worker. **Required.** |
 | `environment` | STRING(4) | `dev`, `qa` or `prd`. Default `prd`, forced to lowercase. Selects which AppVars the bot receives. |
 | `enabled` | BOOLEAN | Default `true`. A disabled bot is stopped by the next lifecycle poll. |
-| `params` | JSON | Extra values merged into the bot sandbox. |
+| `params` | JSON | Non-sensitive per-bot configuration merged into the bot sandbox (and into `$_APP_VARS_`). Changing it restarts the worker. Secrets are rejected here — see *Bot params* below. |
 | `rowkey` | SMALLINT | Assigned automatically by a `beforeValidate` hook. **Never send it.** |
 
 Bots have no variables of their own: they inherit the **application's** AppVars for `bot.environment`.
@@ -70,14 +70,37 @@ An empty token is an error: `upsert_bot` rejects it, and the runtime logs `bot_t
 The runtime builds the sandbox variables in this exact precedence:
 
 ```
-{ ...appVars[bot.environment], ...bot.params, idapp }
+{ ...appVars[bot.environment], ...bot.params, idapp, $_APP_VARS_: { ...appVars[bot.environment], ...bot.params } }
 ```
 
 - Application variables of the bot's environment come first, exposed both by direct name (`$_VAR_NAME`) and through `$_APP_VARS_`.
-- **`params` overrides** any AppVar with the same key.
+- **`params` overrides** any AppVar with the same key, both as a direct global and inside `$_APP_VARS_` (the grouped object carries AppVars + params, so bot code can read its whole configuration through one path).
 - `idapp` is always injected last.
 
 Keep secrets in AppVars and use `params` for non-sensitive per-bot configuration.
+
+### Bot params: policy and write paths
+
+`params` must hold **non-sensitive** configuration only. The params write paths reject keys that look sensitive (`token`, `api_key`, `*_TOKEN`, `*_KEY`, `*_SECRET`, `*_PASSWORD`, …) at any nesting level, values that are not JSON-safe (functions, `undefined`, `NaN`, cycles), and payloads over 64 KB.
+
+There are two ways to write params, both audited:
+
+1. **`upsert_bot` in params-patch mode** — send exactly `{ idbot, params }` (nothing else) to update only the params, without resending `idapp`/`token`/`code`/`name`. Idempotent: an identical patch returns `changed: false` and writes nothing. Any real change versions the bot (`bot_change_history` sees it).
+2. **`ofapi.botParams` inside the bot code** (bot workers only; the key does not exist in endpoint handlers):
+   ```js
+   // Read the persisted params (not the startup snapshot).
+   const current = await ofapi.botParams.get();
+
+   // Shallow-merge a patch over them. Returns the merged params; throws on
+   // sensitive keys / non-JSON values / oversize. Idempotent: if the result is
+   // identical to what is stored, nothing is written.
+   await ofapi.botParams.update({
+     intentPolicyByUser: { ...current.intentPolicyByUser, [ctx.from.id]: "auto" },
+   });
+   ```
+   The helper is scoped to the bot's own `idbot`: a bot can never read or modify another bot's params. Every write lands in the audit log with actor `bot`.
+
+**A params change restarts the worker** (params are part of the config hash; the restart is hot — `drop_pending_updates: false` — so messages arriving during the restart window are not lost). Never store volatile values (timestamps, counters, cursors) in params, and remember the bot keeps its old in-memory view of params until that restart lands (≤ ~10 s).
 
 ---
 
@@ -99,8 +122,8 @@ Everything in the shared JavaScript skill applies, **except** these points, whic
 
 0. **Resolve the target `idapp` first.** Every bot belongs to an application, and `upsert_bot` requires its UUID. Call **`apps_list`** (or `apps_catalog`) to map the application name the user mentioned to its `idapp`. Never invent a UUID, and do not assume the app exists: if none matches, ask the user before creating one with `app_create_update`.
 1. **`list_bots`** — discover existing bots. `token` and `code` are hidden unless you pass `include_token=true` / `include_code=true`.
-2. **`upsert_bot`** — create or update. Required: `idapp`, `name`, `token`, `code`. Optional: `idbot` (to update), `provider`, `description`, `environment`, `enabled`, `params`.
-3. **Wait up to ~10 seconds.** The lifecycle task polls every 10 s; it also restarts a bot whenever the hash of `token` + `code` + app variables changes.
+2. **`upsert_bot`** — create or update, in two payload modes. Mode 1 (full): required `idapp`, `name`, `token`, `code`; optional `idbot` (to update), `provider`, `description`, `environment`, `enabled`, `params`. Mode 2 (params patch): exactly `{ idbot, params }` — updates only the bot's parameters (see *Bot params* above).
+3. **Wait up to ~10 seconds.** The lifecycle task polls every 10 s; it also restarts a bot whenever the hash of `token` + `code` + app variables + `params` changes.
 4. **Verify in the logs** with `get_system_logs`, filtering `idendpoint = <idbot>`. A successful start writes a `bot_started` event including the resolved bot username. Add `event=bot_started` to filter server-side instead of scanning payloads; to diagnose a bot that did not start, use `event=bot_token_error,bot_startup_error,bot_auto_disabled`.
 5. **`enable_disable_bot`** to stop or resume, **`delete_bot`** to remove. Both require `idbot` in every call.
 
@@ -108,7 +131,7 @@ Never report a bot as working because `upsert_bot` returned 200. That only confi
 
 ### Undoing a change
 
-Every `upsert_bot` and every `delete_bot` writes a version of the bot's configuration to `ofapi_bot_bkp` first, so **you do not need to ask the user for a copy of the current `code` or `token` before rewriting a bot** — the previous state is already saved.
+Every `upsert_bot` (both payload modes) and every `delete_bot` writes a version of the bot's configuration to `ofapi_bot_bkp` first, so **you do not need to ask the user for a copy of the current `code` or `token` before rewriting a bot** — the previous state is already saved. Params written by the bot itself through `ofapi.botParams.update()` are audited (`audit_log_search`) but are not versioned in `ofapi_bot_bkp`.
 
 - **`bot_change_history`** with an `idbot` lists the versions, newest first. Keep the default `lightweight: true`: the full snapshot carries the bot's token and you should not be echoing it around.
 - **`bot_restore_version`** with an `idbackup` rolls the bot back and restarts its worker. It also recreates a bot that was deleted, with the same `idbot`.

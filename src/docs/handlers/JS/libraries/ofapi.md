@@ -9,6 +9,7 @@ OpenFusionAPI runtime helpers exposed to JS handlers.
 **Notes**
 
 - Use ofapi.throw when you need a structured HTTP error from JS handler code.
+- ofapi.botParams exists only inside messaging-bot workers, scoped to the bot's own idbot (a bot cannot read or modify another bot's params). Secrets never go in params: they live in the bot token or in AppVars.
 
 *   Returns: <object> Utility object with server context and helper methods.
 
@@ -18,4 +19,5 @@ OpenFusionAPI runtime helpers exposed to JS handlers.
     *   `genToken` <function> Signs a JWT token for OpenFusionAPI usage.
     *   `throw` <function> Throws a controlled HTTP exception.
     *   `log` <function> Saves a log entry asynchronously in the high-performance log queue (accepts message, data, level).
+    *   `botParams` <object> Messaging-bot workers only (never present in endpoint handlers): read/persist this bot's own non-sensitive params. Async get() and update(patch); update shallow-merges the patch over the persisted params, rejects sensitive keys and oversized payloads, is idempotent (an unchanged result writes nothing) and audits every write. A params change restarts the bot worker, so never store volatile values (timestamps, counters) there.
 

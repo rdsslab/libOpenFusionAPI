@@ -23,7 +23,7 @@ BotLifecycleTask ──────────────► BotManager ──
 ```
 
 - **One Worker thread per enabled bot.** A crashing bot cannot take the API down.
-- **Restart on change.** The manager hashes `token` + `code` + app variables; any change restarts that bot on the next poll.
+- **Restart on change.** The manager hashes `token` + `code` + app variables + `params`; any change restarts that bot on the next poll. The hash is deterministic at every nesting level (object keys are sorted recursively), so reordering JSON keys never causes a spurious restart. State/cursor variables (`*_CURSOR`, `*_CURSORS`) are excluded.
 - **`enabled` is intent, `runtime_status` is reality.** The runtime never clears `enabled` for a recoverable failure. Observed health lives in its own columns (`runtime_status`, `failure_count`, `last_error_type`, `next_retry_at`, …), persisted so it survives a process restart.
 - **Recoverable failures never disable.** Network, DNS, `429` and provider `5xx` produce exponential backoff with jitter (10 s → 5 min), then quarantine (15/30/60 min) that probes **indefinitely**. The bot recovers on its own once the cause clears.
 - **Permanent failures do disable — reversibly.** A revoked token or code that does not compile disables the row after 3 attempts with `disabled_by = 'system'`. Correcting the token or code via `upsert_bot` re-enables it automatically.
@@ -58,6 +58,16 @@ All bot management goes through the system application (`idapp` `cfcd2084-95d5-6
 ## Token resolution
 
 `ofapi_bot.token` accepts either a literal credential or a reference to an application variable — any value starting with `$_`, e.g. `$_VAR_TELEGRAM_TOKEN`. The runtime resolves the reference against the AppVars of the bot's `environment` right before starting the worker. A missing variable or an empty token produces a `bot_token_error` log and the bot is not started.
+
+## Bot params
+
+`ofapi_bot.params` holds **non-sensitive** per-bot configuration. It is merged into the worker sandbox after the AppVars (params win on key collisions) and is also exposed inside `$_APP_VARS_`, so bot code can read its whole configuration through one path.
+
+- **Secrets never go in `params`** — they live in `ofapi_bot.token` or in AppVars. The params write paths reject keys that look sensitive (`token`, `api_key`, `*_TOKEN`, `*_KEY`, `*_SECRET`, `*_PASSWORD`, …) at any nesting level, plus payloads that are not JSON-safe or exceed 64 KB (`src/lib/server/bot-manager/botParamsPolicy.js`).
+- **Changing `params` restarts the worker** (it is part of the config hash), so never store volatile values (timestamps, counters) there.
+- **Two write paths, both audited:**
+  1. `POST /api/system/bots/prd` (`upsert_bot`) in **params-patch mode**: send exactly `{ idbot, params }` and it updates only the params — no `idapp`/`token`/`code`/`name` resend needed. Idempotent: an identical patch reports `changed: false` and writes nothing (no new version, no restart). Every real change versions the bot into `ofapi_bot_bkp`.
+  2. `ofapi.botParams.get()` / `ofapi.botParams.update(patch)` **inside the bot sandbox** (bot workers only): scoped to the bot's own `idbot`, shallow-merges the patch over the persisted params, applies the same policy and is idempotent for the same reason. Every write is recorded in the audit log with actor `bot`.
 
 ## Observability
 
